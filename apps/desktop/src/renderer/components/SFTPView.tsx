@@ -4,6 +4,7 @@ import { TransferPanel } from './TransferPanel';
 import { TextEditorModal } from './TextEditorModal';
 import type { FileEntry, TransferProgress, SSHConnectionConfig } from '@magicterm/shared';
 import { useHostKey } from '../contexts/HostKeyContext';
+import { useTerminal } from '../contexts/TerminalContext';
 import { hostWithPort } from '../lib/server-address';
 import type { SftpConnectResult } from '../types/electron';
 
@@ -46,6 +47,7 @@ export function SFTPView({ sessionId, serverName, config }: SFTPViewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
 
   const { verifyHostKey } = useHostKey();
+  const { updateSessionStatus } = useTerminal();
 
   const formatBytes = (bytes: number): string => {
     if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
@@ -70,9 +72,15 @@ export function SFTPView({ sessionId, serverName, config }: SFTPViewProps) {
   useEffect(() => {
     let active = true;
 
+    const fail = (message: string) => {
+      setConnectionError(message);
+      updateSessionStatus(sessionId, 'error', message);
+    };
+
     const connect = async () => {
       setIsConnecting(true);
       setConnectionError(null);
+      updateSessionStatus(sessionId, 'connecting');
       try {
         let result: SftpConnectResult | null = null;
         for (let attempt = 0; attempt < 2; attempt++) {
@@ -83,7 +91,7 @@ export function SFTPView({ sessionId, serverName, config }: SFTPViewProps) {
             const trusted = await verifyHostKey(result);
             if (!active) return;
             if (!trusted) {
-              setConnectionError('Host key verification cancelled');
+              fail('Host key verification cancelled');
               return;
             }
             continue;
@@ -92,18 +100,19 @@ export function SFTPView({ sessionId, serverName, config }: SFTPViewProps) {
         }
         if (!active) return;
         if (result && result.success) {
+          updateSessionStatus(sessionId, 'connected');
           const initialPath = result.homePath || '/';
           setRemotePath(initialPath);
           loadRemoteDir(initialPath);
         } else if (result && 'cancelled' in result && result.cancelled) {
           return;
         } else if (result && 'error' in result) {
-          setConnectionError(result.error || 'Failed to connect');
+          fail(result.error || 'Failed to connect');
         } else {
-          setConnectionError('Failed to connect');
+          fail('Failed to connect');
         }
       } catch (err) {
-        if (active) setConnectionError((err as Error).message);
+        if (active) fail((err as Error).message);
       } finally {
         if (active) setIsConnecting(false);
       }
@@ -125,7 +134,7 @@ export function SFTPView({ sessionId, serverName, config }: SFTPViewProps) {
       active = false;
       window.electronAPI.sftp.disconnect(sessionId);
     };
-  }, [sessionId, config, verifyHostKey, retryNonce]);
+  }, [sessionId, config, verifyHostKey, updateSessionStatus, retryNonce]);
 
   useEffect(() => {
     const unsubscribe = window.electronAPI.sftp.onProgress((progress) => {
@@ -406,7 +415,6 @@ export function SFTPView({ sessionId, serverName, config }: SFTPViewProps) {
 
   return (
     <div className="flex h-full flex-col bg-[var(--bg)]">
-      {/* Header */}
       <div className="drag-region flex h-10 items-center justify-between border-b border-[var(--border)] bg-[var(--surface-1)] px-4">
         <div className="flex items-center gap-2">
           <div className="flex h-3 w-3 items-center justify-center rounded-full bg-green-500">
@@ -418,9 +426,7 @@ export function SFTPView({ sessionId, serverName, config }: SFTPViewProps) {
         </div>
       </div>
 
-      {/* Main content with panels */}
       <div ref={containerRef} className="flex flex-1 overflow-hidden">
-        {/* Local Panel */}
         <div
           className="h-full overflow-hidden"
           style={{ width: `${splitPosition}%` }}
@@ -446,7 +452,6 @@ export function SFTPView({ sessionId, serverName, config }: SFTPViewProps) {
           />
         </div>
 
-        {/* Splitter */}
         <div
           className="relative w-1 cursor-col-resize bg-[var(--border)] hover:bg-[var(--accent)]/50 transition-colors"
           onMouseDown={handleSplitterMouseDown}
@@ -454,7 +459,6 @@ export function SFTPView({ sessionId, serverName, config }: SFTPViewProps) {
           <div className="absolute inset-y-0 -left-1 -right-1" />
         </div>
 
-        {/* Remote Panel */}
         <div
           className="h-full flex-1 overflow-hidden"
           onDrop={(e) => handleDrop(e, 'remote')}
@@ -480,10 +484,8 @@ export function SFTPView({ sessionId, serverName, config }: SFTPViewProps) {
         </div>
       </div>
 
-      {/* Transfer Panel */}
       {transfers.length > 0 && <TransferPanel transfers={transfers} />}
 
-      {/* Text Editor Modal */}
       {editingFile && (
         <TextEditorModal
           isOpen={!!editingFile}
@@ -495,7 +497,6 @@ export function SFTPView({ sessionId, serverName, config }: SFTPViewProps) {
         />
       )}
 
-      {/* Upload conflict modal */}
       {uploadConflict && (
         <>
           <div className="fixed inset-0 z-50 bg-black/60" onClick={() => resolveUploadConflict('cancel')} />

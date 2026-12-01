@@ -385,10 +385,14 @@ export interface ExecResult {
   stderr: string;
   truncated: boolean;
   timedOut: boolean;
+  /** The user pressed Stop in MagicTerm. */
+  stopped?: boolean;
 }
 
 export function formatExecResult(result: ExecResult): string {
-  const status = result.timedOut
+  const status = result.stopped
+    ? 'The user stopped this command in MagicTerm. Do not retry it; ask the user what to do instead.'
+    : result.timedOut
     ? 'Timed out and was stopped.'
     : result.exitCode !== null
       ? `Exit code ${result.exitCode}.`

@@ -5,6 +5,7 @@ import { SplitContainer } from '../components/SplitContainer';
 import { TopBar } from '../components/TopBar';
 import { VaultsPage } from '../components/VaultsPage';
 import { ServicesPage } from '../components/ServicesPage';
+import { McpPage } from '../components/McpPage';
 import { UpdateBanner } from '../components/UpdateBanner';
 import { useTerminal } from '../contexts/TerminalContext';
 import { useServers } from '../contexts/ServersContext';
@@ -54,7 +55,6 @@ export function MainLayout() {
       <McpBridge />
 
       <div className="relative flex-1 overflow-hidden">
-        {/* Vaults page */}
         <div className={`absolute inset-0 ${activeView === 'vaults' ? 'z-10 visible' : 'z-0 invisible'}`}>
           <VaultsPage />
         </div>
@@ -63,7 +63,10 @@ export function MainLayout() {
           <ServicesPage />
         </div>
 
-        {/* Session views */}
+        <div className={`absolute inset-0 ${activeView === 'mcp' ? 'z-10 visible' : 'z-0 invisible'}`}>
+          <McpPage />
+        </div>
+
         {tabs.map((tab) => {
           const rootSession = getSession(tab.rootSessionId);
           const isActive = activeView === tab.rootSessionId;

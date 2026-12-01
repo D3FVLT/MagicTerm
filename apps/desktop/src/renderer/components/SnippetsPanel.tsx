@@ -112,7 +112,6 @@ export function SnippetsPanel({ isOpen, onClose, onPaste, captureKeys = true }: 
     }
   }, [isAdding]);
 
-  // Keyboard: Esc closes; 1–9 paste corresponding snippet (when not editing).
   useEffect(() => {
     if (!isOpen || !captureKeys) return;
     if (pending) return;

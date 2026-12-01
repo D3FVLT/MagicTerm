@@ -139,13 +139,11 @@ export function Sidebar({ onAddServer }: SidebarProps) {
       className="relative flex flex-col border-r border-edge bg-surface-1"
       style={{ width: sidebarWidth }}
     >
-      {/* Resize handle */}
       <div
         className="absolute right-0 top-0 bottom-0 w-1 cursor-col-resize hover:bg-accent transition-colors"
         onMouseDown={handleMouseDown}
       />
       
-      {/* Draggable header with organization switcher */}
       <div className="drag-region flex h-14 items-center border-b border-edge pl-20 pr-4">
         <div className="no-drag flex-1">
           <OrganizationSwitcher />
@@ -227,7 +225,6 @@ export function Sidebar({ onAddServer }: SidebarProps) {
                       )}
                     </div>
                     <div className="flex items-center gap-1 flex-shrink-0">
-                      {/* Terminal */}
                       <span
                         role="button"
                         tabIndex={0}
@@ -252,7 +249,6 @@ export function Sidebar({ onAddServer }: SidebarProps) {
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
                         </svg>
                       </span>
-                      {/* SFTP */}
                       <span
                         role="button"
                         tabIndex={0}
@@ -277,7 +273,6 @@ export function Sidebar({ onAddServer }: SidebarProps) {
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
                         </svg>
                       </span>
-                      {/* More menu */}
                       <div className="relative">
                         <span
                           role="button"
@@ -404,7 +399,6 @@ export function Sidebar({ onAddServer }: SidebarProps) {
                           {member.role}
                         </span>
                         
-                        {/* Member management button */}
                         {canEdit && (
                           <div className="relative" ref={memberMenuId === member.id ? memberMenuRef : null}>
                             <button
@@ -419,7 +413,6 @@ export function Sidebar({ onAddServer }: SidebarProps) {
                               </svg>
                             </button>
                             
-                            {/* Dropdown menu */}
                             {memberMenuId === member.id && (
                               <div className="absolute right-0 top-full z-50 mt-1 w-40 rounded-lg border border-edge bg-surface-2 py-1 shadow-xl">
                                 <div className="px-3 py-1.5 text-xs text-fg-subtle">Change role</div>
@@ -470,7 +463,6 @@ export function Sidebar({ onAddServer }: SidebarProps) {
         )}
       </div>
 
-      {/* User menu */}
       <div className="relative border-t border-edge p-3" ref={userMenuRef}>
         <button
           onClick={() => setShowUserMenu(!showUserMenu)}
@@ -493,7 +485,6 @@ export function Sidebar({ onAddServer }: SidebarProps) {
           </svg>
         </button>
 
-        {/* Dropdown menu */}
         {showUserMenu && (
           <div className="absolute bottom-full left-3 right-3 mb-2 rounded-lg border border-edge bg-surface-2 py-1 shadow-xl">
             <button

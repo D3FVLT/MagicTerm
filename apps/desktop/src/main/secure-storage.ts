@@ -20,7 +20,6 @@ function encryptValue(value: string): string {
 function decryptValue(stored: string): string | null {
   if (!stored) return null;
   if (!stored.startsWith(PREFIX)) {
-    // Legacy / fallback plain-text entry.
     return stored;
   }
   if (!safeStorage.isEncryptionAvailable()) return null;
@@ -32,12 +31,8 @@ function decryptValue(stored: string): string | null {
 }
 
 /**
- * Backing store for the renderer-side Supabase auth `storage` adapter. The
- * renderer used to keep the Supabase session in localStorage as JSON; that
- * means a renderer XSS could exfiltrate the refresh token directly. By
- * routing reads/writes through here we land the encrypted blob in the OS
- * keychain (via Electron `safeStorage`) so the on-disk artifact is no
- * longer trivially exfiltrable.
+ * Backing store for the Supabase auth `storage` adapter in the renderer. The session is
+ * encrypted with `safeStorage`, so the refresh token is not readable from localStorage or disk.
  */
 export function setupSecureStorageHandlers(ipcMain: IpcMain): void {
   ipcMain.handle(IPC_CHANNELS.SECURE_STORAGE_GET, async (_event, key: string) => {

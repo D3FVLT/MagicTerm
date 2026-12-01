@@ -11,7 +11,6 @@
 /** The exec command line. Constant: nothing secret and nothing server-specific in it. */
 export const SCRIPT_RUNNER = `sh -c 'IFS= read -r MT_PW; eval "$(cat)"'`;
 
-/** Stdin for SCRIPT_RUNNER. */
 export function scriptInput(script: string, sudoPassword?: string): string {
   const password = sudoPassword ?? '';
   if (/[\r\n]/.test(password)) throw new Error('The password cannot contain a line break');

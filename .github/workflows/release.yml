@@ -175,11 +175,9 @@ jobs:
 
           while IFS= read -r line; do
             msg=$(echo "$line" | sed 's/^- //')
-            # Skip version bump commits
             if echo "$msg" | grep -qiE '^chore(\(.+\))?: bump version'; then
               continue
             fi
-            # Strip conventional commit prefix for cleaner display
             clean=$(echo "$msg" | sed -E 's/^(fix|feat|chore|refactor|perf|docs|style|test|ci|build)(\(.+\))?: //')
             hash=$(echo "$msg" | grep -oE '\([a-f0-9]+\)$' || true)
             clean=$(echo "$clean" | sed -E 's/ \([a-f0-9]+\)$//')

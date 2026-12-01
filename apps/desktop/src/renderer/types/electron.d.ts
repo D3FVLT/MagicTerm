@@ -5,6 +5,7 @@ import type {
   TransferProgress,
   LocalVaultDocument,
 } from '@magicterm/shared';
+import type { McpCallMessage, McpStatus } from '../../common/mcp-status';
 import type { PortForwardPreset, PortForwardStatus } from '../../common/port-forward';
 import type { DiscoveredService, DiscoveryResult } from '../../common/monitor/types';
 import type { LiveSample } from '../../common/monitor/live';
@@ -220,12 +221,18 @@ export interface ElectronAPI {
     getSettings: () => Promise<{ success: boolean; settings: { enabled: boolean; serverIds: string[] } }>;
     setSettings: (settings: { enabled: boolean; serverIds: string[] }) => Promise<{ success: boolean; settings: { enabled: boolean; serverIds: string[] } }>;
     clientConfig: () => Promise<{ success: boolean; config: { command: string; args: string[]; env: Record<string, string> } }>;
-    onCall: (callback: (call: { callId: string; name: string; args: Record<string, unknown>; client: string }) => void) => () => void;
+    status: () => Promise<McpStatus>;
+    onStatus: (callback: (status: McpStatus) => void) => () => void;
+    disconnect: (connectionId: string) => Promise<{ success: boolean }>;
+    onCall: (callback: (call: McpCallMessage) => void) => () => void;
+    onCancel: (callback: (callId: string) => void) => () => void;
+    onExecOutput: (callback: (callId: string, text: string) => void) => () => void;
+    stopExec: (callId: string) => Promise<{ success: boolean }>;
     respond: (callId: string, result: { text: string; isError?: boolean; structured?: unknown }) => Promise<{ success: boolean }>;
-    exec: (config: SSHConnectionConfig, command: string, timeoutSeconds: number) => Promise<{
+    exec: (callId: string, config: SSHConnectionConfig, command: string, timeoutSeconds: number) => Promise<{
       success: boolean;
       error?: string;
-      result?: { exitCode: number | null; signal: string | null; stdout: string; stderr: string; truncated: boolean; timedOut: boolean };
+      result?: { exitCode: number | null; signal: string | null; stdout: string; stderr: string; truncated: boolean; timedOut: boolean; stopped?: boolean };
     }>;
   };
   sshConfig: {

@@ -35,7 +35,6 @@ export interface ProjectInfo {
   packageManager: string | null;
   /** Marker files found, e.g. package.json, pnpm-lock.yaml. */
   markers: string[];
-  /** Names of package.json scripts. */
   scripts: string[];
   git: GitInfo | null;
 }
@@ -51,10 +50,8 @@ export interface DiscoveredService {
   detail: string;
   user: string | null;
   pids: number[];
-  /** Working directory, if known. */
   cwd: string | null;
   command: string | null;
-  /** TCP ports this service listens on. */
   ports: number[];
   /** Domains whose nginx site sends traffic to this service. */
   domains: string[];
@@ -86,7 +83,6 @@ export interface Site {
   domains: string[];
   listen: string[];
   ssl: boolean;
-  /** Static root, if any. */
   root: string | null;
   proxies: SiteProxy[];
   certificate: string | null;

@@ -114,7 +114,6 @@ export function TextEditorModal({
         className="flex h-[80vh] w-[80vw] max-w-4xl flex-col rounded-xl border border-[var(--border)] bg-[var(--surface-1)] shadow-2xl"
         onKeyDown={handleKeyDown}
       >
-        {/* Header */}
         <div className="flex items-center justify-between border-b border-[var(--border)] px-4 py-3">
           <div className="flex items-center gap-2">
             <svg className="h-5 w-5 text-[var(--accent)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -141,12 +140,10 @@ export function TextEditorModal({
           </div>
         </div>
 
-        {/* Error */}
         {error && (
           <div className="bg-red-500/10 px-4 py-2 text-sm text-red-400">{error}</div>
         )}
 
-        {/* Content */}
         <div className="flex-1 overflow-hidden p-4">
           {isLoading ? (
             <div className="flex h-full items-center justify-center">
@@ -166,7 +163,6 @@ export function TextEditorModal({
           )}
         </div>
 
-        {/* Footer */}
         <div className="flex items-center justify-between border-t border-[var(--border)] px-4 py-3">
           <span className="text-xs text-[var(--fg-subtle)]">{remotePath}</span>
           <div className="flex items-center gap-2">

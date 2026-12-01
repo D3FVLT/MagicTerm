@@ -305,7 +305,6 @@ export function TerminalView({ sessionId, serverName, isActive = true, onReconne
 
   return (
     <div className="flex h-full flex-col" style={{ backgroundColor: activeTheme.background }}>
-      {/* Terminal Header */}
       <div className="drag-region flex h-10 items-center border-b border-[var(--border)] bg-[var(--surface-1)] px-4">
         <div className="flex items-center gap-2">
           {connectionStatus === 'connected' && (
@@ -327,7 +326,6 @@ export function TerminalView({ sessionId, serverName, isActive = true, onReconne
         </div>
       </div>
 
-      {/* Terminal Container with floating toolbar */}
       <div className="flex min-h-0 flex-1">
         <div className="relative min-w-0 flex-1">
         <div 
@@ -346,9 +344,7 @@ export function TerminalView({ sessionId, serverName, isActive = true, onReconne
           }}
         />
 
-        {/* Floating Toolbar - bottom right */}
         <div className="absolute bottom-4 right-4 z-10 flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface-1)]/95 p-1 shadow-lg backdrop-blur-sm">
-          {/* Snippets Button */}
           <div className="relative">
             <button
               onClick={toggleSnippets}
@@ -363,7 +359,6 @@ export function TerminalView({ sessionId, serverName, isActive = true, onReconne
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
               </svg>
             </button>
-            {/* Snippets panel opens upward */}
             <div className="absolute bottom-full right-0 mb-2">
               <SnippetsPanel
                 isOpen={showSnippets}
@@ -377,7 +372,6 @@ export function TerminalView({ sessionId, serverName, isActive = true, onReconne
             </div>
           </div>
 
-          {/* Divider */}
           <div className="h-5 w-px bg-[var(--border)]" />
 
           <button
@@ -396,7 +390,6 @@ export function TerminalView({ sessionId, serverName, isActive = true, onReconne
             </svg>
           </button>
 
-          {/* Search Button */}
           <button
             onClick={toggleSearch}
             className={`rounded-md p-2 transition-colors ${
@@ -411,7 +404,6 @@ export function TerminalView({ sessionId, serverName, isActive = true, onReconne
             </svg>
           </button>
 
-          {/* Keyboard shortcuts help */}
           <button
             onClick={() => setShowShortcuts(true)}
             className="rounded-md p-2 text-[var(--fg-subtle)] transition-colors hover:bg-[var(--border)] hover:text-[var(--fg)]"
@@ -428,7 +420,6 @@ export function TerminalView({ sessionId, serverName, isActive = true, onReconne
           onClose={() => setShowShortcuts(false)}
         />
 
-        {/* Reconnect Toast */}
         {connectionStatus === 'disconnected' && onReconnect && (
           <div className="absolute left-1/2 top-4 z-20 -translate-x-1/2 flex items-center gap-3 rounded-lg border border-[var(--border)] bg-[var(--surface-1)]/95 px-4 py-2.5 shadow-lg backdrop-blur-sm">
             <div className="h-2 w-2 rounded-full bg-red-500" />
@@ -458,7 +449,6 @@ export function TerminalView({ sessionId, serverName, isActive = true, onReconne
           </div>
         )}
 
-        {/* Search Bar - floating above toolbar */}
         {showSearch && (
           <div className="absolute bottom-16 right-4 z-10 flex w-80 items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface-1)]/95 p-2 shadow-lg backdrop-blur-sm">
             <input

@@ -70,7 +70,8 @@ the same computer list the servers you tick, read their open terminals and
 run commands. Each command shows up in Magic Term with the server and the
 exact text, and runs only after you click Run. Clients connect over a local
 socket, never receive passwords or keys, and get nothing while the vault is
-locked. The tab has the line to paste into each client.
+locked. Settings has the line to paste into each client, and the AI tools
+tab shows what each client is doing, with command output as it arrives.
 
 ## Install
 

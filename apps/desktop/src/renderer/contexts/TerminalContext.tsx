@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useCallback, ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState, useCallback, ReactNode } from 'react';
 import type { Server, TerminalSession, ConnectionStatus, SSHConnectionConfig, SessionType } from '@magicterm/shared';
 import { useServers } from './ServersContext';
 import { useHostKey } from './HostKeyContext';
@@ -21,8 +21,8 @@ interface TabState {
   focusedPaneId: string;
 }
 
-/** 'vaults', 'services' or the root session id of a tab. */
-type ActiveView = 'vaults' | 'services' | string;
+/** 'vaults', 'services', 'mcp' or the root session id of a tab. */
+type ActiveView = 'vaults' | 'services' | 'mcp' | string;
 
 interface TerminalContextValue {
   sessions: ExtendedSession[];
@@ -34,6 +34,8 @@ interface TerminalContextValue {
   connect: (server: Server, type?: SessionType) => Promise<string>;
   disconnect: (sessionId: string) => Promise<void>;
   reconnect: (sessionId: string) => Promise<void>;
+  /** For sessions that connect on their own, such as SFTP. */
+  updateSessionStatus: (sessionId: string, status: ConnectionStatus, error?: string) => void;
   setActiveSession: (sessionId: string | null) => void;
   getSession: (sessionId: string) => ExtendedSession | undefined;
   getServerSessions: (serverId: string) => ExtendedSession[];
@@ -129,7 +131,7 @@ export function TerminalProvider({ children }: TerminalProviderProps) {
 
   const setActiveView = useCallback((view: ActiveView) => {
     setActiveViewState(view);
-    if (view !== 'vaults' && view !== 'services') {
+    if (view !== 'vaults' && view !== 'services' && view !== 'mcp') {
       setActiveTabId(view);
     }
   }, []);
@@ -141,6 +143,15 @@ export function TerminalProvider({ children }: TerminalProviderProps) {
       );
     },
     []
+  );
+
+  // Drops are noticed in the main process; without this a lost session stays green.
+  useEffect(
+    () =>
+      window.electronAPI.ssh.onStatus((sessionId, status) => {
+        if (status === 'disconnected') updateSessionStatus(sessionId, 'disconnected');
+      }),
+    [updateSessionStatus]
   );
 
   const connect = useCallback(async (server: Server, type: SessionType = 'terminal'): Promise<string> => {
@@ -187,8 +198,8 @@ export function TerminalProvider({ children }: TerminalProviderProps) {
 
       if (type === 'terminal') {
         await connectWithHostKeyCheck(sessionId, config);
+        updateSessionStatus(sessionId, 'connected');
       }
-      updateSessionStatus(sessionId, 'connected');
 
       return sessionId;
     } catch (error) {
@@ -374,6 +385,7 @@ export function TerminalProvider({ children }: TerminalProviderProps) {
     connect,
     disconnect,
     reconnect,
+    updateSessionStatus,
     setActiveSession,
     getSession,
     getServerSessions,

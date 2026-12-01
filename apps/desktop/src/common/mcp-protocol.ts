@@ -38,7 +38,9 @@ export interface McpServerContext {
   serverInfo: { name: string; version: string };
   instructions: string;
   tools: McpTool[];
-  callTool(name: string, args: Record<string, unknown>, client: string): Promise<ToolResult>;
+  callTool(name: string, args: Record<string, unknown>, client: string, signal: AbortSignal): Promise<ToolResult>;
+  /** Called when the client names itself. */
+  onClient?(name: string): void;
 }
 
 type RpcId = string | number | null;
@@ -67,13 +69,17 @@ function clientName(info: unknown): string {
 /** One connection. Legacy clients name themselves once, in `initialize`. */
 export function createMcpSession(context: McpServerContext): {
   handle(message: unknown): Promise<RpcResponse | null>;
+  /** Aborts calls that are still running. */
+  close(): void;
 } {
   let legacyClient = '';
+  const running = new Map<string, AbortController>();
 
   const run = async (
     method: string,
     params: Record<string, unknown>,
-    client: string
+    client: string,
+    signal: AbortSignal
   ): Promise<Record<string, unknown> | RpcErrorResult> => {
     switch (method) {
       case 'initialize': {
@@ -82,6 +88,7 @@ export function createMcpSession(context: McpServerContext): {
           ? requested
           : LEGACY_VERSIONS[0];
         legacyClient = clientName(params.clientInfo) || legacyClient;
+        if (legacyClient) context.onClient?.(legacyClient);
         return {
           protocolVersion,
           capabilities: { tools: {} },
@@ -109,7 +116,7 @@ export function createMcpSession(context: McpServerContext): {
         if (!args) return new RpcErrorResult(RPC_INVALID_PARAMS, 'Tool arguments must be an object');
         let result: ToolResult;
         try {
-          result = await context.callTool(name, args, client);
+          result = await context.callTool(name, args, client, signal);
         } catch (err) {
           result = { text: err instanceof Error ? err.message : 'Tool failed', isError: true };
         }
@@ -134,8 +141,13 @@ export function createMcpSession(context: McpServerContext): {
       }
       const hasId = 'id' in request;
       const id: RpcId = typeof request.id === 'string' || typeof request.id === 'number' ? request.id : null;
-      // Notifications (no id), such as notifications/initialized, need no answer.
-      if (!hasId) return null;
+      // Notifications have no id and need no answer.
+      if (!hasId) {
+        if (request.method === 'notifications/cancelled') {
+          running.get(JSON.stringify(record(request.params)?.requestId))?.abort();
+        }
+        return null;
+      }
 
       const params = request.params === undefined ? {} : record(request.params);
       if (!params) return rpcError(id, RPC_INVALID_PARAMS, 'Params must be an object');
@@ -148,11 +160,27 @@ export function createMcpSession(context: McpServerContext): {
           requested: version,
         });
       }
-      const client = (modern ? clientName(meta?.[CLIENT_INFO_KEY]) : legacyClient) || 'An MCP client';
+      const named = modern ? clientName(meta?.[CLIENT_INFO_KEY]) : legacyClient;
+      if (modern && named) context.onClient?.(named);
+      const client = named || 'An MCP client';
 
-      const result = await run(request.method, params, client);
+      const key = JSON.stringify(id);
+      const controller = new AbortController();
+      running.set(key, controller);
+      let result: Record<string, unknown> | RpcErrorResult;
+      try {
+        result = await run(request.method, params, client, controller.signal);
+      } finally {
+        if (running.get(key) === controller) running.delete(key);
+      }
+      // A cancelled request gets no answer.
+      if (controller.signal.aborted) return null;
       if (result instanceof RpcErrorResult) return rpcError(id, result.code, result.message);
       return { jsonrpc: '2.0', id, result: modern ? { resultType: 'complete', ...result } : result };
+    },
+    close() {
+      for (const controller of running.values()) controller.abort();
+      running.clear();
     },
   };
 }

@@ -1,8 +1,10 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useState } from 'react';
 import { useServers } from '../contexts/ServersContext';
 import { mcpClientSnippet, type McpClient, type McpLaunch } from '../../common/mcp-client-config';
 import type { McpSettings as Settings } from '../../common/mcp-tools';
-import { mcpActivity, subscribeMcpActivity } from '../lib/mcp-activity';
+import { useTerminal } from '../contexts/TerminalContext';
+import { useMcpStatus } from '../lib/mcp-status';
+import { McpClients } from './McpClients';
 
 const CLIENTS: { id: McpClient; label: string; where: string }[] = [
   { id: 'claude', label: 'Claude Code', where: 'Run in a terminal' },
@@ -10,14 +12,15 @@ const CLIENTS: { id: McpClient; label: string; where: string }[] = [
   { id: 'codex', label: 'Codex', where: 'Add to ~/.codex/config.toml' },
 ];
 
-export function McpSettings() {
+export function McpSettings({ onClose }: { onClose: () => void }) {
+  const { setActiveView } = useTerminal();
+  const status = useMcpStatus();
   const { servers } = useServers();
   const [settings, setSettings] = useState<Settings | null>(null);
   const [launch, setLaunch] = useState<McpLaunch | null>(null);
   const [client, setClient] = useState<McpClient>('claude');
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState('');
-  const activity = useSyncExternalStore(subscribeMcpActivity, mcpActivity);
 
   useEffect(() => {
     let cancelled = false;
@@ -132,26 +135,20 @@ export function McpSettings() {
       </div>
 
       <div className="py-3">
-        <p className="text-sm text-fg">Activity</p>
-        {activity.length === 0 ? (
-          <p className="mt-0.5 text-xs text-fg-subtle">Nothing since MagicTerm started.</p>
-        ) : (
-          <ul className="mt-2 max-h-48 space-y-1 overflow-y-auto">
-            {activity.map((entry) => (
-              <li key={entry.id} className="flex gap-2 text-xs">
-                <span className="shrink-0 tabular-nums text-fg-subtle">
-                  {new Date(entry.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
-                </span>
-                <span className={entry.outcome === 'ok' ? 'text-fg-muted' : entry.outcome === 'denied' ? 'text-warning' : 'text-danger'}>
-                  {entry.client}: {entry.tool}
-                  {entry.target ? ` · ${entry.target}` : ''}
-                  {entry.detail ? ` · ${entry.detail}` : ''}
-                  {entry.outcome === 'denied' ? ' · denied' : ''}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
+        <div className="flex items-center gap-2">
+          <p className="flex-1 text-sm text-fg">Connected clients</p>
+          <button
+            type="button"
+            className="text-xs text-fg-muted hover:text-fg"
+            onClick={() => {
+              setActiveView('mcp');
+              onClose();
+            }}
+          >
+            Show what they do
+          </button>
+        </div>
+        {status && settings?.enabled && <McpClients status={status} />}
       </div>
 
       {error && <p className="pb-2 text-sm text-danger" role="alert">{error}</p>}

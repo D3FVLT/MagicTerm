@@ -77,12 +77,19 @@ export function connectTrusted(config: SSHConnectionConfig, options: { keepalive
 
 /**
  * Runs one command on an open connection. `stdin` is written and closed; output past
- * `maxBytes` per stream is dropped and reported as truncated.
+ * `maxBytes` per stream is dropped and reported as truncated. `onData` gets the kept
+ * output as it arrives; aborting `signal` kills the command.
  */
 export function runOnClient(
   client: Client,
   command: string,
-  options: { timeoutMs: number; stdin?: string; maxBytes?: number }
+  options: {
+    timeoutMs: number;
+    stdin?: string;
+    maxBytes?: number;
+    onData?: (text: string) => void;
+    signal?: AbortSignal;
+  }
 ): Promise<ExecResult> {
   const maxBytes = options.maxBytes ?? MAX_STREAM_BYTES;
   return new Promise((resolve, reject) => {
@@ -91,12 +98,15 @@ export function runOnClient(
     let truncated = false;
     let settled = false;
     let timer: NodeJS.Timeout | null = null;
+    let stop: (() => void) | null = null;
+    const decoders = { stdout: new TextDecoder(), stderr: new TextDecoder() };
 
     const text = (stream: 'stdout' | 'stderr') => Buffer.concat(chunks[stream]).toString('utf8');
     const finish = (result: Omit<ExecResult, 'stdout' | 'stderr' | 'truncated'> | Error) => {
       if (settled) return;
       settled = true;
       if (timer) clearTimeout(timer);
+      if (stop) options.signal?.removeEventListener('abort', stop);
       if (result instanceof Error) reject(result);
       else resolve({ ...result, stdout: text('stdout'), stderr: text('stderr'), truncated });
     };
@@ -111,6 +121,7 @@ export function runOnClient(
       if (data.length > room) truncated = true;
       chunks[stream].push(piece);
       sizes[stream] += piece.length;
+      options.onData?.(decoders[stream].decode(piece, { stream: true }));
     };
 
     client.exec(command, (err, stream) => {
@@ -118,15 +129,27 @@ export function runOnClient(
         finish(err);
         return;
       }
-      timer = setTimeout(() => {
+      const kill = () => {
         try {
           stream.signal('KILL');
           stream.close();
         } catch {
-          // Closing below is enough.
+          // The caller closes the connection.
         }
+      };
+      timer = setTimeout(() => {
+        kill();
         finish({ exitCode: null, signal: null, timedOut: true });
       }, options.timeoutMs);
+      stop = () => {
+        kill();
+        finish({ exitCode: null, signal: null, timedOut: false, stopped: true });
+      };
+      options.signal?.addEventListener('abort', stop, { once: true });
+      if (options.signal?.aborted) {
+        stop();
+        return;
+      }
       stream.on('data', (data: Buffer) => append('stdout', data));
       stream.stderr.on('data', (data: Buffer) => append('stderr', data));
       stream.on('close', (code: number | null, signal?: string) => {
@@ -198,15 +221,14 @@ export function streamOnClient(
   };
 }
 
-/** Runs one command on its own connection, for AI tools. */
 export async function execOverSsh(
   config: SSHConnectionConfig,
   command: string,
-  options: { timeoutMs: number }
+  options: { timeoutMs: number; onData?: (text: string) => void; signal?: AbortSignal }
 ): Promise<ExecResult> {
   const client = await connectTrusted(config);
   try {
-    return await runOnClient(client, command, { timeoutMs: options.timeoutMs });
+    return await runOnClient(client, command, options);
   } finally {
     try {
       client.end();

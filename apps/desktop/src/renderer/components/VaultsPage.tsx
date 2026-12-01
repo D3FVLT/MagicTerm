@@ -12,7 +12,7 @@ import { SupportCard } from './SupportCard';
 import { Button } from './ui/Button';
 import { Modal } from './ui/Modal';
 import { hostWithPort } from '../lib/server-address';
-import type { Server, ServerFolder, SessionType, MemberRole } from '@magicterm/shared';
+import type { ConnectionStatus, Server, ServerFolder, SessionType, MemberRole } from '@magicterm/shared';
 
 /** Section id for servers with folderId === null. */
 const UNGROUPED = '__ungrouped__';
@@ -21,6 +21,16 @@ interface Section {
   id: string;
   folder: ServerFolder | null;
   servers: Server[];
+}
+
+/** The best state among open sessions; null when none are open. */
+function sessionState(sessions: { status: ConnectionStatus }[]) {
+  if (sessions.length === 0) return null;
+  if (sessions.some((s) => s.status === 'connected')) return { label: 'Connected', dot: 'bg-success', text: 'text-success' };
+  if (sessions.some((s) => s.status === 'connecting')) {
+    return { label: 'Connecting', dot: 'bg-warning animate-pulse', text: 'text-warning' };
+  }
+  return { label: 'Connection lost or failed', dot: 'bg-danger', text: 'text-danger' };
 }
 
 export function VaultsPage() {
@@ -350,8 +360,7 @@ export function VaultsPage() {
     const serverSessions = getServerSessions(server.id);
     const terminalSession = serverSessions.find((s) => s.type === 'terminal');
     const sftpSession = serverSessions.find((s) => s.type === 'sftp');
-    const isConnected = serverSessions.some((s) => s.status === 'connected');
-    const isConnecting = serverSessions.some((s) => s.status === 'connecting');
+    const state = sessionState(serverSessions);
     const insertBefore = dragInsert?.id === server.id && dragInsert.side === 'before';
     const insertAfter = dragInsert?.id === server.id && dragInsert.side === 'after';
 
@@ -385,9 +394,11 @@ export function VaultsPage() {
           }}
         >
           <div className="flex min-w-0 flex-1 items-center gap-3">
-            <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-              isConnected ? 'bg-success' : isConnecting ? 'bg-warning animate-pulse' : 'bg-fg-subtle'
-            }`} />
+            {/* Empty without an open tab, but keeps its width so names stay aligned. */}
+            <span
+              className={`h-1.5 w-1.5 shrink-0 rounded-full ${state?.dot ?? ''}`}
+              {...(state ? { role: 'img', 'aria-label': state.label, 'data-tooltip': '' } : {})}
+            />
             <span className="w-48 shrink-0 truncate text-[13px] font-medium text-fg">{server.name}</span>
             <button
               type="button"
@@ -420,7 +431,6 @@ export function VaultsPage() {
               </svg>
             )}
 
-            {/* More menu */}
             <div className="relative flex-shrink-0">
               <button
                 onClick={(e) => {
@@ -544,7 +554,7 @@ export function VaultsPage() {
               }
             }}
             className={`flex shrink-0 items-center gap-1 text-xs ${
-              terminalSession ? 'text-success' : 'text-fg-subtle hover:text-fg'
+              sessionState(serverSessions.filter((s) => s.type === 'terminal'))?.text ?? 'text-fg-subtle hover:text-fg'
             }`}
           >
             <svg className="h-3 w-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -562,7 +572,7 @@ export function VaultsPage() {
               }
             }}
             className={`flex shrink-0 items-center gap-1 text-xs ${
-              sftpSession ? 'text-success' : 'text-fg-subtle hover:text-fg'
+              sessionState(serverSessions.filter((s) => s.type === 'sftp'))?.text ?? 'text-fg-subtle hover:text-fg'
             }`}
           >
             <svg className="h-3 w-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -772,7 +782,6 @@ export function VaultsPage() {
           </div>
         )}
 
-        {/* Members section */}
         {currentOrg && (
           <div className="mt-4">
             <button

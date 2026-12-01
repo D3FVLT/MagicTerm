@@ -38,7 +38,6 @@ export function UpdateBanner() {
       setUpdateStatus(status);
       if (status.status === 'available' || status.status === 'downloaded') {
         setDismissed(false);
-        // Auto-open changelog once per new version.
         if (status.info?.version && status.info.version !== shownVersion) {
           setShowChangelog(true);
           setShownVersion(status.info.version);

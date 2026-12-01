@@ -8,7 +8,6 @@ export type PortForwardKind = 'local' | 'remote' | 'dynamic';
 export interface PortForwardPreset {
   id: string;
   kind: PortForwardKind;
-  /** Optional name shown in the list. */
   label?: string;
   /**
    * local, dynamic: port on this computer.
@@ -41,7 +40,6 @@ export interface PortForwardStatus {
   error?: string;
   /** Last connection through a running forward that failed. The listener keeps running. */
   warning?: string;
-  /** Number of open connections through the forward. */
   connections: number;
 }
 
@@ -141,7 +139,6 @@ export function serializePresets(presets: PortForwardPreset[]): string {
   return JSON.stringify(presets);
 }
 
-/** Address the listener binds to. */
 export function listenAddress(preset: PortForwardPreset): string {
   if (preset.kind === 'remote') return preset.allInterfaces ? '' : 'localhost';
   return preset.allInterfaces ? '0.0.0.0' : LOOPBACK;

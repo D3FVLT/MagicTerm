@@ -39,7 +39,6 @@ export function TransferPanel({ transfers }: TransferPanelProps) {
             key={transfer.id}
             className="flex items-center gap-3 border-t border-[var(--border)]/50 px-3 py-2"
           >
-            {/* Direction icon */}
             <div className="flex-shrink-0">
               {transfer.direction === 'upload' ? (
                 <svg
@@ -72,7 +71,6 @@ export function TransferPanel({ transfers }: TransferPanelProps) {
               )}
             </div>
 
-            {/* File info */}
             <div className="min-w-0 flex-1">
               <div className="flex items-center justify-between">
                 <span className="truncate text-sm text-[var(--fg)]">{transfer.filename}</span>
@@ -91,7 +89,6 @@ export function TransferPanel({ transfers }: TransferPanelProps) {
                 </span>
               </div>
 
-              {/* Progress bar */}
               {(transfer.status === 'transferring' || transfer.status === 'pending') && (
                 <div className="mt-1 h-1 overflow-hidden rounded-full bg-[var(--border)]">
                   <div
@@ -105,20 +102,17 @@ export function TransferPanel({ transfers }: TransferPanelProps) {
                 </div>
               )}
 
-              {/* Error message */}
               {transfer.status === 'error' && transfer.error && (
                 <div className="mt-0.5 truncate text-xs text-red-400">{transfer.error}</div>
               )}
             </div>
 
-            {/* Progress percentage */}
             {(transfer.status === 'transferring' || transfer.status === 'pending') && (
               <span className="flex-shrink-0 text-xs text-[var(--fg-subtle)]">
                 {formatProgress(transfer.transferred, transfer.total)}
               </span>
             )}
 
-            {/* Status icon */}
             <div className="flex-shrink-0">
               {transfer.status === 'completed' ? (
                 <svg className="h-4 w-4 text-[var(--success)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">

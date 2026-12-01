@@ -312,7 +312,6 @@ export function TerminalPane({ sessionId, isFocused, tabId }: TerminalPaneProps)
         setShowContextMenu({ x: e.clientX, y: e.clientY });
       }}
     >
-      {/* Pane header */}
       <div className="flex h-7 flex-shrink-0 items-center justify-between border-b border-[var(--border)] bg-[var(--surface-1)] px-2">
         <div className="flex items-center gap-1.5">
           {connectionStatus === 'connected' && (
@@ -329,7 +328,6 @@ export function TerminalPane({ sessionId, isFocused, tabId }: TerminalPaneProps)
           </span>
         </div>
         <div className="flex items-center gap-0.5">
-          {/* Snippets toggle */}
           <button
             onClick={(e) => {
               e.stopPropagation();
@@ -364,7 +362,6 @@ export function TerminalPane({ sessionId, isFocused, tabId }: TerminalPaneProps)
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 10h8M8 14h5M6 5h12a1 1 0 011 1v9a1 1 0 01-1 1H9l-4 3v-3H6a1 1 0 01-1-1V6a1 1 0 011-1z" />
             </svg>
           </button>
-          {/* Keyboard shortcuts help */}
           <button
             onClick={(e) => {
               e.stopPropagation();
@@ -394,7 +391,6 @@ export function TerminalPane({ sessionId, isFocused, tabId }: TerminalPaneProps)
         </div>
       </div>
 
-      {/* Terminal content */}
       <div className="flex min-h-0 flex-1">
         <div className="relative min-w-0 flex-1">
         <div
@@ -412,7 +408,6 @@ export function TerminalPane({ sessionId, isFocused, tabId }: TerminalPaneProps)
           }}
         />
 
-        {/* Snippets panel */}
         {showSnippets && (
           <div className="absolute right-2 top-2 z-30">
             <SnippetsPanel
@@ -427,7 +422,6 @@ export function TerminalPane({ sessionId, isFocused, tabId }: TerminalPaneProps)
           </div>
         )}
 
-        {/* Reconnect toast */}
         {connectionStatus === 'disconnected' && (
           <div className="absolute left-1/2 top-4 z-20 -translate-x-1/2 flex items-center gap-3 rounded-lg border border-[var(--border)] bg-[var(--surface-1)]/95 px-4 py-2 shadow-lg backdrop-blur-sm">
             <div className="h-2 w-2 rounded-full bg-red-500" />
@@ -458,7 +452,6 @@ export function TerminalPane({ sessionId, isFocused, tabId }: TerminalPaneProps)
           </div>
         )}
 
-        {/* Search */}
         {showSearch && (
           <div className="absolute bottom-2 right-2 z-10 flex w-64 items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface-1)]/95 p-1.5 shadow-lg backdrop-blur-sm">
             <input
@@ -530,7 +523,6 @@ export function TerminalPane({ sessionId, isFocused, tabId }: TerminalPaneProps)
         )}
       </div>
 
-      {/* Context menu */}
       {showContextMenu && (
         <>
           <div className="fixed inset-0 z-40" onClick={() => setShowContextMenu(null)} />

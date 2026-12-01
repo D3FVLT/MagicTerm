@@ -98,7 +98,6 @@ body {
   outline-offset: 2px;
 }
 
-/* Shared button styles for every page. */
 .btn {
   display: inline-flex;
   align-items: center;

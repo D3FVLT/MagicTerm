@@ -2,13 +2,7 @@
 @tailwind components;
 @tailwind utilities;
 
-/* ============================================================
- * App themes — semantic CSS variables consumed by Tailwind via
- * `tailwind.config.js` (e.g. `bg-app`, `text-fg`, `border-default`).
- *
- * When you set `data-theme="<id>"` on <html>, every component re-renders
- * with the matching palette without per-component branching.
- * ============================================================ */
+/* App themes, picked by `data-theme` on <html>. tailwind.config.js maps these variables to classes. */
 
 :root,
 [data-theme='midnight'] {
@@ -18,22 +12,17 @@
   --surface-1: #1f2030;
   --surface-2: #24283b;
   --surface-3: #2e3346;
-  /* Borders */
   --border: #292e42;
   --border-strong: #414868;
-  /* Text */
   --fg: #c0caf5;
   --fg-muted: #a9b1d6;
   --fg-subtle: #565f89;
-  /* Accent (primary brand color) */
   --accent: #7aa2f7;
   --accent-hover: #6991ec;
   --accent-fg: #1a1b26;
-  /* Status */
   --success: #9ece6a;
   --warning: #e0af68;
   --danger: #f7768e;
-  /* Scrollbar */
   --scrollbar-thumb: #3d59a1;
   --scrollbar-thumb-hover: #7aa2f7;
 }
@@ -92,8 +81,6 @@ body {
   background-color: var(--bg);
   color: var(--fg);
 }
-
-/* ---- Animations ---- */
 
 @keyframes fade-in {
   from { opacity: 0; }

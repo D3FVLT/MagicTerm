@@ -122,6 +122,12 @@ export const IPC_CHANNELS = {
   MCP_CALL: 'mcp:call',
   MCP_RESULT: 'mcp:result',
   MCP_EXEC: 'mcp:exec',
+  MCP_EXEC_OUTPUT: 'mcp:execOutput',
+  MCP_EXEC_STOP: 'mcp:execStop',
+  MCP_CANCEL: 'mcp:cancel',
+  MCP_STATUS: 'mcp:status',
+  MCP_STATUS_GET: 'mcp:statusGet',
+  MCP_DISCONNECT: 'mcp:disconnect',
   AI_VERIFY: 'aiSettings:verify',
 
   SSH_CONFIG_IMPORT: 'sshConfig:import',

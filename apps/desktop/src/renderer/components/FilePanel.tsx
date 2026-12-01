@@ -245,7 +245,6 @@ export function FilePanel({
 
   return (
     <div className="flex h-full flex-col bg-[var(--bg)]">
-      {/* Header */}
       <div className="flex items-center justify-between border-b border-[var(--border)] bg-[var(--surface-1)] px-3 py-2">
         <span className="text-sm font-medium text-[var(--accent)]">{title}</span>
         <div className="flex items-center gap-1">
@@ -285,7 +284,6 @@ export function FilePanel({
         </div>
       </div>
 
-      {/* Breadcrumb */}
       <div className="flex items-center gap-1 border-b border-[var(--border)] bg-[var(--surface-1)] px-3 py-1.5">
         <button
           onClick={handleGoUp}
@@ -336,12 +334,10 @@ export function FilePanel({
         </button>
       </div>
 
-      {/* Error */}
       {error && (
         <div className="bg-red-500/10 px-3 py-2 text-sm text-red-400">{error}</div>
       )}
 
-      {/* File List Header */}
       <div className="grid grid-cols-[1fr_80px_140px] gap-2 border-b border-[var(--border)] bg-[var(--surface-1)] px-3 py-1.5 text-xs text-[var(--fg-subtle)]">
         <button
           onClick={() => handleSort('name')}
@@ -366,12 +362,10 @@ export function FilePanel({
         </button>
       </div>
 
-      {/* File List */}
       <div
         className="relative flex-1 overflow-y-auto"
         onContextMenu={(e) => handleContextMenu(e)}
       >
-        {/* Loading overlay */}
         {isLoading && (
           <div className="absolute inset-0 z-10 flex items-center justify-center bg-[var(--bg)]/80">
             <div className="flex flex-col items-center gap-2">
@@ -510,7 +504,6 @@ export function FilePanel({
         )}
       </div>
 
-      {/* Status bar */}
       <div className="border-t border-[var(--border)] bg-[var(--surface-1)] px-3 py-1 text-xs text-[var(--fg-subtle)]">
         {isLoading ? (
           <span className="flex items-center gap-1">
@@ -524,7 +517,6 @@ export function FilePanel({
         )}
       </div>
 
-      {/* Context Menu */}
       {contextMenu && (
         <div
           className="fixed z-50 min-w-[160px] rounded-lg border border-[var(--border)] bg-[var(--surface-1)] py-1 shadow-xl"

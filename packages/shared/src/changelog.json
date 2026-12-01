@@ -2,6 +2,44 @@
   "$comment": "Single source of truth for release notes. Rendered on magicterm.app/changelog, shown in the desktop app, and pasted into the GitHub release body by .github/workflows/release.yml. Item text is Markdown-flavoured on purpose so CI can use it verbatim: only `code` and [links](url) are supported, and the label becomes a bold prefix. Newest release first — the first entry is automatically badged as the latest.",
   "releases": [
     {
+      "version": "0.8.1",
+      "date": "December 2026",
+      "items": [
+        {
+          "label": "AI tools tab",
+          "text": "While AI tools (MCP) are on, a tab next to Services shows the connected clients and every call they make. A call shows its command, its output as it arrives, and what was sent back to the client. A running command has a Stop button. The history is kept in memory and cleared when the vault locks."
+        },
+        {
+          "label": "Tell clients apart",
+          "text": "Each client is listed with the folder it was started in, for example `claude-code · api`, and the approval dialog names that folder too. Disconnect ends a client's connection. The list is also in Settings › AI tools."
+        },
+        {
+          "label": "Clients survive a restart",
+          "text": "When Magic Term restarts, connected clients reconnect by themselves and keep their tools. Calls made while it is closed fail with a message that says so. Clients that are already running need one restart to get this."
+        },
+        {
+          "label": "Fixed: the ninth client could not connect",
+          "text": "Magic Term accepted 8 MCP connections and silently closed the rest, and each open Claude Code session holds one. The limit is now 64, and a client over it gets an error that names the limit. A relay left behind by a client that was killed now exits and frees its place."
+        },
+        {
+          "label": "Fixed: a second Magic Term broke AI tools in the first",
+          "text": "A second copy of the app took over the connection file of the first and deleted it on exit. Now it leaves the file alone and says that another Magic Term serves AI tools."
+        },
+        {
+          "label": "Fixed: wrong advice when a client cannot connect",
+          "text": "Every connection error said to turn AI tools on. A closed app and a dropped connection now have different messages, and a connection lost before the first reply is no longer reported to the client as a normal exit."
+        },
+        {
+          "label": "Fixed: approvals nobody waits for",
+          "text": "The approval dialog closes when the client that asked cancels the call or disconnects."
+        },
+        {
+          "label": "Status dots in the server list",
+          "text": "A dot appears only for servers with an open tab: yellow while connecting, green when connected, red when the connection failed or was lost. A dropped connection used to stay green, and SFTP turned green before it had connected. The SSH and SFTP labels and the tabs use the same state."
+        }
+      ]
+    },
+    {
       "version": "0.8.0",
       "date": "November 2026",
       "items": [

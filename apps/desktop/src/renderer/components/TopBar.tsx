@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useSyncExternalStore } from 'react';
 import { useTerminal } from '../contexts/TerminalContext';
 import { useServers } from '../contexts/ServersContext';
 import { useAuth } from '../contexts/AuthContext';
@@ -9,6 +9,8 @@ import { PortForwardsPanel } from './PortForwardsPanel';
 import { usePortForwards } from '../contexts/PortForwardsContext';
 import { DONATE_URL } from '../lib/links';
 import { OPEN_SETTINGS_EVENT } from '../lib/ai-settings';
+import { mcpActivity, subscribeMcpActivity } from '../lib/mcp-activity';
+import { useMcpStatus } from '../lib/mcp-status';
 
 declare const __APP_VERSION__: string;
 
@@ -29,6 +31,10 @@ export function TopBar() {
   const [settingsTab, setSettingsTab] = useState<SettingsTab>('general');
   const [showChangelogModal, setShowChangelogModal] = useState(false);
   const userMenuRef = useRef<HTMLDivElement>(null);
+  const mcpStatus = useMcpStatus();
+  const mcpCalls = useSyncExternalStore(subscribeMcpActivity, mcpActivity);
+  const mcpWaiting = mcpCalls.some((call) => call.status === 'waiting');
+  const mcpBusy = mcpCalls.some((call) => call.status === 'running');
   const { statusesFor } = usePortForwards();
   const [showForwards, setShowForwards] = useState(false);
   const forwardsRef = useRef<HTMLDivElement>(null);
@@ -89,7 +95,6 @@ export function TopBar() {
         {/* macOS traffic lights spacing */}
         <div className="w-[78px] flex-shrink-0" />
 
-        {/* Vaults tab */}
         <button
           onClick={() => setActiveView('vaults')}
           className={`no-drag flex h-full items-center gap-2 border-b-2 px-4 text-sm font-medium transition-colors ${
@@ -118,7 +123,35 @@ export function TopBar() {
           Services
         </button>
 
-        {/* Session tabs */}
+        {(mcpStatus?.listening || mcpStatus?.error || activeView === 'mcp') && (
+          <button
+            onClick={() => setActiveView('mcp')}
+            className={`no-drag flex h-full items-center gap-2 border-b-2 px-4 text-sm font-medium transition-colors ${
+              activeView === 'mcp'
+                ? 'border-[var(--accent)] text-[var(--fg)]'
+                : 'border-transparent text-[var(--fg-subtle)] hover:text-[var(--fg)]'
+            }`}
+          >
+            <span
+              className={`h-1.5 w-1.5 rounded-full ${
+                mcpStatus?.error
+                  ? 'bg-danger'
+                  : mcpWaiting
+                  ? 'bg-warning animate-pulse'
+                  : mcpBusy
+                  ? 'bg-accent animate-pulse'
+                  : mcpStatus?.connections.length
+                  ? 'bg-success'
+                  : 'bg-fg-subtle'
+              }`}
+            />
+            AI tools
+            {mcpStatus && mcpStatus.connections.length > 0 && (
+              <span className="text-xs opacity-50">{mcpStatus.connections.length}</span>
+            )}
+          </button>
+        )}
+
         <div className="no-drag flex h-full items-center gap-0.5 overflow-x-auto px-1">
           {tabs.map((tab) => {
             const isActive = activeView === tab.rootSessionId;
@@ -132,7 +165,7 @@ export function TopBar() {
               ? 'bg-green-500'
               : sessionStatus === 'connecting'
               ? 'bg-yellow-500 animate-pulse'
-              : sessionStatus === 'error'
+              : sessionStatus === 'error' || (rootSession && sessionStatus === 'disconnected')
               ? 'bg-red-500'
               : 'bg-fg-subtle';
 
@@ -174,7 +207,6 @@ export function TopBar() {
         {/* Draggable spacer */}
         <div className="flex-1 h-full" />
 
-        {/* Right side: org indicator + user */}
         <div className="no-drag flex items-center gap-2 pr-4">
           {activeTab && (
             <div className="relative" ref={forwardsRef}>
@@ -218,7 +250,6 @@ export function TopBar() {
             </div>
           )}
 
-          {/* User menu */}
           <div className="relative" ref={userMenuRef}>
             <button
               onClick={() => setShowUserMenu(!showUserMenu)}

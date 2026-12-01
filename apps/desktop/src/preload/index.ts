@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron';
+import type { McpCallMessage, McpStatus } from '../common/mcp-status';
 import {
   IPC_CHANNELS,
   type SSHConnectionConfig,
@@ -254,17 +255,32 @@ const api = {
     getSettings: () => ipcRenderer.invoke(IPC_CHANNELS.MCP_SETTINGS_GET),
     setSettings: (settings: unknown) => ipcRenderer.invoke(IPC_CHANNELS.MCP_SETTINGS_SET, settings),
     clientConfig: () => ipcRenderer.invoke(IPC_CHANNELS.MCP_CLIENT_CONFIG),
-    onCall: (callback: (call: { callId: string; name: string; args: Record<string, unknown>; client: string }) => void) => {
-      const handler = (
-        _event: Electron.IpcRendererEvent,
-        call: { callId: string; name: string; args: Record<string, unknown>; client: string }
-      ) => callback(call);
+    status: () => ipcRenderer.invoke(IPC_CHANNELS.MCP_STATUS_GET),
+    onStatus: (callback: (status: McpStatus) => void) => {
+      const handler = (_event: Electron.IpcRendererEvent, status: McpStatus) => callback(status);
+      ipcRenderer.on(IPC_CHANNELS.MCP_STATUS, handler);
+      return () => ipcRenderer.removeListener(IPC_CHANNELS.MCP_STATUS, handler);
+    },
+    disconnect: (connectionId: string) => ipcRenderer.invoke(IPC_CHANNELS.MCP_DISCONNECT, connectionId),
+    onCall: (callback: (call: McpCallMessage) => void) => {
+      const handler = (_event: Electron.IpcRendererEvent, call: McpCallMessage) => callback(call);
       ipcRenderer.on(IPC_CHANNELS.MCP_CALL, handler);
       return () => ipcRenderer.removeListener(IPC_CHANNELS.MCP_CALL, handler);
     },
     respond: (callId: string, result: unknown) => ipcRenderer.invoke(IPC_CHANNELS.MCP_RESULT, callId, result),
-    exec: (config: unknown, command: string, timeoutSeconds: number) =>
-      ipcRenderer.invoke(IPC_CHANNELS.MCP_EXEC, config, command, timeoutSeconds),
+    onCancel: (callback: (callId: string) => void) => {
+      const handler = (_event: Electron.IpcRendererEvent, callId: string) => callback(callId);
+      ipcRenderer.on(IPC_CHANNELS.MCP_CANCEL, handler);
+      return () => ipcRenderer.removeListener(IPC_CHANNELS.MCP_CANCEL, handler);
+    },
+    exec: (callId: string, config: unknown, command: string, timeoutSeconds: number) =>
+      ipcRenderer.invoke(IPC_CHANNELS.MCP_EXEC, callId, config, command, timeoutSeconds),
+    onExecOutput: (callback: (callId: string, text: string) => void) => {
+      const handler = (_event: Electron.IpcRendererEvent, callId: string, text: string) => callback(callId, text);
+      ipcRenderer.on(IPC_CHANNELS.MCP_EXEC_OUTPUT, handler);
+      return () => ipcRenderer.removeListener(IPC_CHANNELS.MCP_EXEC_OUTPUT, handler);
+    },
+    stopExec: (callId: string) => ipcRenderer.invoke(IPC_CHANNELS.MCP_EXEC_STOP, callId),
   },
 };
 

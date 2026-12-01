@@ -28,7 +28,8 @@ import {
   type ActionRequest,
 } from '../../common/monitor/actions';
 import { getTerminal } from '../lib/terminal-registry';
-import { recordMcpActivity } from '../lib/mcp-activity';
+import { appendMcpOutput, beginMcpCall, clearMcpActivity, endMcpCall, updateMcpCall } from '../lib/mcp-activity';
+import { folderName, type McpCallMessage } from '../../common/mcp-status';
 import { hostWithPort } from '../lib/server-address';
 import { Modal } from './ui/Modal';
 import { Button } from './ui/Button';
@@ -44,6 +45,7 @@ interface ToolReply {
 interface Approval {
   id: string;
   client: string;
+  project: string;
   serverName: string;
   address: string;
   command: string;
@@ -64,7 +66,7 @@ export function McpBridge() {
   latest.current = { serversContext, sessions, servicesContext, deploysContext, me };
   const [queue, setQueue] = useState<Approval[]>([]);
   const answers = useRef(new Map<string, (approved: boolean) => void>());
-  const serveRef = useRef<(name: string, args: Record<string, unknown>, client: string) => Promise<ToolReply>>(
+  const serveRef = useRef<(message: McpCallMessage) => Promise<ToolReply>>(
     async () => fail('MagicTerm is still starting. Try again in a few seconds.')
   );
 
@@ -84,20 +86,51 @@ export function McpBridge() {
       setQueue((current) => [...current, approval]);
     });
 
+  const text = (value: unknown): string => (typeof value === 'string' ? value : '');
+
   useEffect(() => {
     const pending = answers.current;
-    const off = window.electronAPI.mcp.onCall((call) => {
-      void serveRef.current(call.name, call.args, call.client)
+    const offCall = window.electronAPI.mcp.onCall((call) => {
+      beginMcpCall({
+        id: call.callId,
+        connectionId: call.connectionId,
+        client: call.client,
+        project: folderName(call.cwd),
+        tool: call.name,
+        serverId: text(call.args.server_id),
+        serviceId: text(call.args.service_id),
+      });
+      void serveRef.current(call)
         .catch((err: unknown) => fail(err instanceof Error ? err.message : 'Tool failed'))
-        .then((reply) => window.electronAPI.mcp.respond(call.callId, reply));
+        .then((reply) => {
+          endMcpCall(call.callId, reply);
+          return window.electronAPI.mcp.respond(call.callId, reply);
+        });
     });
+    const offCancel = window.electronAPI.mcp.onCancel((callId) => {
+      updateMcpCall(callId, { gone: true });
+      const waiting = pending.get(callId);
+      if (!waiting) return;
+      updateMcpCall(callId, { status: 'cancelled' });
+      waiting(false);
+    });
+    const offOutput = window.electronAPI.mcp.onExecOutput(appendMcpOutput);
     return () => {
-      off();
+      offCall();
+      offCancel();
+      offOutput();
       for (const resolve of pending.values()) resolve(false);
+      clearMcpActivity();
     };
   }, []);
 
-  const serve = async (name: string, args: Record<string, unknown>, client: string): Promise<ToolReply> => {
+  const serve = async ({ callId, name, args, client, cwd }: McpCallMessage): Promise<ToolReply> => {
+    const approve = async (request: Pick<Approval, 'serverName' | 'address' | 'command' | 'risky'>): Promise<boolean> => {
+      updateMcpCall(callId, { target: request.serverName, command: request.command, status: 'waiting' });
+      const approved = await askUser({ ...request, id: callId, client, project: folderName(cwd) });
+      if (approved) updateMcpCall(callId, { status: 'running' });
+      return approved;
+    };
     let call: McpCall;
     try {
       call = parseMcpCall(name, args);
@@ -114,7 +147,7 @@ export function McpBridge() {
     const address = async (server: Server) =>
       `${await decryptServerUsername(server)}@${hostWithPort(await decryptServerHost(server), server.port)}`;
     const log = (target: string, outcome: 'ok' | 'denied' | 'error', detail = '') =>
-      recordMcpActivity({ client, tool: call.tool, target, outcome, detail });
+      updateMcpCall(callId, { target, status: outcome, detail });
 
     const serveServices = async (
       request: Extract<McpCall, { tool: 'list_services' | 'get_service' | 'scan_server' | 'read_service_logs' | 'run_service_action' | 'list_deploy_scenarios' | 'run_deploy' }>
@@ -211,9 +244,7 @@ export function McpBridge() {
         if (latest.current.deploysContext.latestRun(server.id, service.id)?.status === 'running') {
           return fail('A deploy of this service is already running in MagicTerm. Wait for it, then check list_deploy_scenarios.');
         }
-        const approved = await askUser({
-          id: crypto.randomUUID(),
-          client,
+        const approved = await approve({
           serverName: server.name,
           address: await address(server),
           command: `cd ${cwd}\n${steps.map((s, i) => `${i + 1}. ${s}`).join('\n')}`,
@@ -272,9 +303,7 @@ export function McpBridge() {
         const command = describeAction(actionRequest, result.host.user);
         const isTest = actionRequest.kind === 'nginx' && actionRequest.action === 'test';
         if (!isTest) {
-          const approved = await askUser({
-            id: crypto.randomUUID(),
-            client,
+          const approved = await approve({
             serverName: server.name,
             address: await address(server),
             command,
@@ -436,9 +465,7 @@ export function McpBridge() {
       return fail('That server is not allowed for AI tools, or is not in the open vault. Call list_servers.');
     }
     const target = await address(server);
-    const approved = await askUser({
-      id: crypto.randomUUID(),
-      client,
+    const approved = await approve({
       serverName: server.name,
       address: target,
       command: call.command,
@@ -457,16 +484,17 @@ export function McpBridge() {
       authType: server.authType,
       ...(server.authType === 'password' ? { password: credentials } : { privateKey: credentials }),
     };
-    const response = await window.electronAPI.mcp.exec(config, call.command, call.timeoutSeconds);
+    const response = await window.electronAPI.mcp.exec(callId, config, call.command, call.timeoutSeconds);
     if (!response.success || !response.result) {
       log(server.name, 'error', response.error ?? 'failed');
       return fail(response.error || 'MagicTerm could not run the command on the server.');
     }
     const result = response.result;
-    log(server.name, result.exitCode === 0 ? 'ok' : 'error', call.command);
+    if (result.stopped) updateMcpCall(callId, { status: 'stopped' });
+    else log(server.name, result.exitCode === 0 ? 'ok' : 'error', call.command);
     return {
       text: formatExecResult(result),
-      isError: result.timedOut || result.exitCode !== 0,
+      isError: result.exitCode !== 0,
       structured: result,
     };
   };
@@ -484,7 +512,7 @@ export function McpBridge() {
       {current && (
         <div className="space-y-3">
           <p className="text-sm text-fg-muted">
-            <span className="text-fg">{current.client}</span> wants to run this on{' '}
+            <span className="text-fg">{current.client}{current.project ? ` in ${current.project}` : ''}</span> wants to run this on{' '}
             <span className="text-fg">{current.serverName}</span>
           </p>
           <p className="text-xs tabular-nums text-fg-subtle">{current.address}</p>

@@ -124,6 +124,7 @@ Not scheduled to a version. Code signing sits here until the certificates are pa
 
 ## Recently shipped
 
+- ✅ **v0.8.1**: an AI tools tab with connected clients, their calls and live output; MCP clients reconnect after a restart and the limit is 64 instead of 8; status dots in the server list show the real state of open tabs.
 - ✅ **v0.8.0**: port forwarding (local, remote, SOCKS) saved per server ([#2](https://github.com/D3FVLT/MagicTerm/issues/2)); a Services tab that finds systemd, PM2, Docker and nginx on a server over SSH, with live numbers, logs, actions, deploy scenarios and MCP tools.
 - ✅ **v0.7.1**: AI tools (MCP) start when the app's data folder has a long path; the activity log counts servers and sessions correctly.
 - ✅ **v0.7.0**: an AI assistant with your own key (OpenAI, Anthropic, OpenRouter or Ollama), with Chat and Agent modes, streamed replies, and commands that only run when you press Enter. An MCP server lets Claude Code, Cursor and Codex use allowed servers, with every command approved in Magic Term. Several servers can share one address on different ports ([#20](https://github.com/D3FVLT/MagicTerm/issues/20)). New home page on magicterm.app.

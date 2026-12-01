@@ -102,7 +102,6 @@ function HistoryList({ records }: { records: DeployRunRecord[] }) {
   );
 }
 
-/** Deploy scenario, runs and history of one service. */
 export function DeployPanel({ server, service, discovery, canManage, address }: {
   server: Server;
   service: DiscoveredService;

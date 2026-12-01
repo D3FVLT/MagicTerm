@@ -8,7 +8,6 @@ import { prelude, shQuote } from './script.js';
 import type { DiscoveredService, DiscoveryResult, ProjectInfo } from './types.js';
 
 export interface DeployScenario {
-  /** Folder the steps run in. */
   cwd: string;
   /** One shell command per step; `{{name}}` placeholders are filled in before a run. */
   steps: string[];
@@ -35,7 +34,6 @@ export interface DeployRunRecord {
   finishedAt: string;
   /** "MagicTerm" or the AI tool that asked for it. */
   startedBy: string;
-  /** Last part of the output. */
   output: string;
 }
 

@@ -4,7 +4,7 @@ import { defaultAiSettings, parseAiSettings, type AiSettings } from '../../commo
 export const AI_SETTINGS_EVENT = 'magicterm:ai-settings';
 export const OPEN_SETTINGS_EVENT = 'magicterm:open-settings';
 
-export function openSettings(tab: 'general' | 'assistant'): void {
+export function openSettings(tab: 'general' | 'assistant' | 'mcp'): void {
   window.dispatchEvent(new CustomEvent(OPEN_SETTINGS_EVENT, { detail: { tab } }));
 }
 

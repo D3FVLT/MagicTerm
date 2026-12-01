@@ -511,7 +511,7 @@ export function SettingsModal({ isOpen, onClose, initialTab = 'general' }: Setti
               )}
 
               {activeTab === 'assistant' && <AssistantSettings />}
-              {activeTab === 'mcp' && <McpSettings />}
+              {activeTab === 'mcp' && <McpSettings onClose={onClose} />}
 
               {activeTab === 'proxy' && (
                 <>

@@ -216,6 +216,7 @@ export function setupSFTPHandlers(ipcMain: IpcMain): void {
           const current = sessions.get(sessionId);
           if (current && current.client === client) {
             sessions.delete(sessionId);
+            safeSend(event.sender, IPC_CHANNELS.SSH_STATUS, sessionId, 'disconnected');
           }
         });
 
