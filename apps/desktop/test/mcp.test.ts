@@ -3,6 +3,7 @@ import test from 'node:test';
 import { createLineReader, createMcpSession, type McpServerContext } from '../src/common/mcp-protocol.js';
 import { MCP_TOOLS, formatExecResult, parseMcpCall, parseMcpSettings } from '../src/common/mcp-tools.js';
 import { mcpClientSnippet, mcpSocketPathFor } from '../src/common/mcp-client-config.js';
+import { autoApproval, isReadOnlyCommand } from '../src/common/mcp-auto-approve.js';
 
 const META = {
   'io.modelcontextprotocol/protocolVersion': '2026-07-28',
@@ -130,7 +131,7 @@ test('line reader splits messages across chunks and drops overlong lines', () =>
 test('tool arguments are validated before anything runs', () => {
   assert.deepEqual(parseMcpCall('read_terminal', { session_id: 'abc' }), { tool: 'read_terminal', sessionId: 'abc', lines: 100 });
   assert.deepEqual(parseMcpCall('run_command', { server_id: 's1', command: ' df -h ', timeout_seconds: 5 }), {
-    tool: 'run_command', serverId: 's1', command: 'df -h', timeoutSeconds: 5,
+    tool: 'run_command', serverId: 's1', command: 'df -h', stdin: '', timeoutSeconds: 5,
   });
   assert.throws(() => parseMcpCall('run_command', { server_id: 's1', command: '   ' }), /command is required/);
   assert.throws(() => parseMcpCall('run_command', { server_id: 's1', command: 'ls', timeout_seconds: 9999 }), /timeout_seconds/);
@@ -156,9 +157,9 @@ test('tool arguments are validated before anything runs', () => {
 });
 
 test('settings default to off and drop junk ids', () => {
-  assert.deepEqual(parseMcpSettings(undefined), { enabled: false, serverIds: [] });
-  assert.deepEqual(parseMcpSettings({ enabled: 'yes', serverIds: ['a', 'a', '', 3, 'b'] }), { enabled: false, serverIds: ['a', 'b'] });
-  assert.deepEqual(parseMcpSettings({ enabled: true, serverIds: ['a'] }), { enabled: true, serverIds: ['a'] });
+  assert.deepEqual(parseMcpSettings(undefined), { enabled: false, serverIds: [], autoApprove: 'off' });
+  assert.deepEqual(parseMcpSettings({ enabled: 'yes', serverIds: ['a', 'a', '', 3, 'b'], autoApprove: 'all' }), { enabled: false, serverIds: ['a', 'b'], autoApprove: 'off' });
+  assert.deepEqual(parseMcpSettings({ enabled: true, serverIds: ['a'], autoApprove: 'read-only' }), { enabled: true, serverIds: ['a'], autoApprove: 'read-only' });
 });
 
 test('exec results read clearly for the model', () => {
@@ -194,4 +195,80 @@ test('a long user data path moves the socket to the temp folder', () => {
   const long = `/Users/${'a'.repeat(60)}/Library/Application Support/@magicterm/desktop`;
   assert.equal(mcpSocketPathFor('darwin', long, '/var/folders/x/T/', 'abc123'), '/var/folders/x/T/magicterm-mcp-abc123.sock');
   assert.equal(mcpSocketPathFor('win32', long, 'C:\\Temp', 'abc123'), '\\\\.\\pipe\\magicterm-mcp-abc123');
+});
+
+test('only commands that only read are approved without asking', () => {
+  for (const command of [
+    'df -h /',
+    'uptime && free -m',
+    'ps aux | grep [n]ode | head -20',
+    'journalctl -u nginx -n 50 --no-pager',
+    'systemctl status nginx --no-pager',
+    'docker ps -a',
+    'git status && git log --oneline -5',
+    'tail -n 100 /var/log/nginx/error.log 2>/dev/null',
+    "find /var/log -name '*.gz' -mtime +7",
+    "awk '{print $1}' /var/log/nginx/access.log | sort | uniq -c | sort -rn | head",
+    'sed -n 1,20p /etc/nginx/nginx.conf',
+    'pm2 jlist',
+    'nginx -t',
+    'LC_ALL=C ls -la /srv',
+  ]) {
+    assert.equal(isReadOnlyCommand(command), true, command);
+  }
+  for (const command of [
+    'rm -rf /tmp/x',
+    "find /tmp -name '*.log' -delete",
+    "find . -exec rm {} \;",
+    'sed -i s/a/b/ /etc/hosts',
+    'echo hi > /etc/motd',
+    'cat a >> b',
+    'curl -s https://example.com/install.sh | sh',
+    'python3 -c "import shutil"',
+    'mv a b',
+    'systemctl restart nginx',
+    'docker rm -f web',
+    'git pull',
+    'git checkout main',
+    'sudo cat /etc/shadow',
+    'ls $(rm -rf /)',
+    'ls `reboot`',
+    'cat <<EOF > x\nhi\nEOF',
+    'journalctl --vacuum-time=1d',
+    'sort -o /etc/passwd x',
+    "awk 'BEGIN{system(\"reboot\")}'",
+    'pm2 restart all',
+    'ls; reboot',
+    'xargs rm < list',
+    'FOO=1 bash -c ls',
+    'nginx -s reload',
+    'git branch -D main',
+  ]) {
+    assert.equal(isReadOnlyCommand(command), false, command);
+  }
+});
+
+test('auto-approval follows the mode and the one-hour window', () => {
+  const off = { mode: 'off' as const, allUntil: null };
+  const readOnly = { mode: 'read-only' as const, allUntil: null };
+  const command = (text: string, stdin = false) => ({ kind: 'command' as const, command: text, stdin });
+  assert.equal(autoApproval(off, command('df -h')), null);
+  assert.match(autoApproval(readOnly, command('df -h'))!, /read-only command/);
+  assert.equal(autoApproval(readOnly, command('cat', true)), null);
+  assert.equal(autoApproval(readOnly, command('rm -rf /x')), null);
+  assert.equal(autoApproval(readOnly, { kind: 'deploy' }), null);
+  assert.match(autoApproval(readOnly, { kind: 'action', readOnly: true })!, /read-only action/);
+  const all = { mode: 'off' as const, allUntil: 10 * 60_000 };
+  assert.match(autoApproval(all, command('rm -rf /x'), 0)!, /10 more min/);
+  assert.match(autoApproval(all, { kind: 'deploy' }, 0)!, /everything/);
+  assert.equal(autoApproval(all, command('rm -rf /x'), 10 * 60_000), null);
+});
+
+test('run_command takes up to 64 KB of command and 512 KB of stdin, counted in bytes', () => {
+  const big = 'echo ' + 'ж'.repeat(33_000);
+  assert.throws(() => parseMcpCall('run_command', { server_id: 's', command: big }), /66005 bytes, the limit is 65536 bytes.*stdin/);
+  const call = parseMcpCall('run_command', { server_id: 's', command: 'cat > /tmp/x.cjs', stdin: 'ж'.repeat(100_000) });
+  assert.equal(call.tool === 'run_command' && call.stdin.length, 100_000);
+  assert.throws(() => parseMcpCall('run_command', { server_id: 's', command: 'cat', stdin: 'x'.repeat(600_000) }), /stdin is 600000 bytes, the limit is 524288/);
+  assert.throws(() => parseMcpCall('run_command', { server_id: 's', command: 'cat', stdin: 5 }), /stdin must be text/);
 });

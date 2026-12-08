@@ -224,11 +224,12 @@ export function streamOnClient(
 export async function execOverSsh(
   config: SSHConnectionConfig,
   command: string,
-  options: { timeoutMs: number; onData?: (text: string) => void; signal?: AbortSignal }
+  options: { timeoutMs: number; stdin?: string; onData?: (text: string) => void; signal?: AbortSignal }
 ): Promise<ExecResult> {
   const client = await connectTrusted(config);
   try {
-    return await runOnClient(client, command, options);
+    // Always closed, so a command that reads input ends instead of waiting for the timeout.
+    return await runOnClient(client, command, { ...options, stdin: options.stdin ?? '' });
   } finally {
     try {
       client.end();

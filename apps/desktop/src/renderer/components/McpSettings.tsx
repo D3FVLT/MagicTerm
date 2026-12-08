@@ -5,6 +5,7 @@ import type { McpSettings as Settings } from '../../common/mcp-tools';
 import { useTerminal } from '../contexts/TerminalContext';
 import { useMcpStatus } from '../lib/mcp-status';
 import { McpClients } from './McpClients';
+import { ApproveAllBanner } from './McpApprovals';
 
 const CLIENTS: { id: McpClient; label: string; where: string }[] = [
   { id: 'claude', label: 'Claude Code', where: 'Run in a terminal' },
@@ -53,7 +54,7 @@ export function McpSettings({ onClose }: { onClose: () => void }) {
     <div>
       <p className="border-b border-edge py-3 text-sm text-fg-muted">
         Let Claude Code, Cursor or Codex list your servers, read open terminals and run commands through MagicTerm.
-        They never see passwords or keys. Every command waits for you to approve it here, and nothing works while the vault is locked.
+        They never see passwords or keys. Commands wait for you to approve them unless you turn that off below, and nothing works while the vault is locked.
       </p>
 
       <label className="flex items-center gap-2 border-b border-edge py-3 text-sm text-fg">
@@ -93,6 +94,50 @@ export function McpSettings({ onClose }: { onClose: () => void }) {
             </li>
           ))}
         </ul>
+      </div>
+
+      <div className="border-b border-edge py-3">
+        <p className="text-sm text-fg">Approvals</p>
+        <p className="mt-0.5 text-xs text-fg-subtle">
+          When MagicTerm is in the background, a request appears in the corner of the screen with Run and Deny.
+        </p>
+        <label className="mt-2 flex items-start gap-2 text-sm text-fg-muted">
+          <input
+            type="checkbox"
+            className="mt-0.5 h-3.5 w-3.5 accent-accent"
+            checked={settings?.autoApprove === 'read-only'}
+            disabled={!settings}
+            onChange={(event) => settings && void save({ ...settings, autoApprove: event.target.checked ? 'read-only' : 'off' })}
+          />
+          <span>
+            Run commands that only read without asking
+            <span className="block text-xs text-fg-subtle">
+              For example <code>df -h</code>, <code>journalctl -u nginx</code>, <code>git status</code>, <code>docker ps</code>. MagicTerm checks
+              the command against a list of reading tools and flags; anything else, any redirect into a file, sudo, or input on stdin
+              still asks. Actions and deploys always ask.
+            </span>
+          </span>
+        </label>
+        <div className="mt-3">
+          {status?.approveAllUntil ? (
+            <ApproveAllBanner status={status} />
+          ) : (
+            <div className="flex items-start gap-3">
+              <span className="flex-1 text-xs text-fg-subtle">
+                Approve every command, action and deploy for one hour, risky ones included. It turns itself off after the hour and when MagicTerm
+                quits.
+              </span>
+              <button
+                type="button"
+                className="shrink-0 rounded border border-edge px-2 py-1 text-xs text-fg-muted hover:text-fg disabled:opacity-50"
+                disabled={!settings?.enabled}
+                onClick={() => { void window.electronAPI.mcp.approveAll(60); }}
+              >
+                Approve all for 1 hour
+              </button>
+            </div>
+          )}
+        </div>
       </div>
 
       <div className="border-b border-edge py-3">

@@ -7,8 +7,9 @@ import { join } from 'path';
 import { IPC_CHANNELS, STORAGE_KEYS, type SSHConnectionConfig } from '@magicterm/shared';
 import type { ToolResult } from '../common/mcp-protocol';
 import { SHIM_SOURCE } from '../common/mcp-shim';
-import type { McpCallMessage, McpStatus } from '../common/mcp-status';
-import { MCP_INSTRUCTIONS, MCP_TOOLS, parseMcpSettings, type McpSettings } from '../common/mcp-tools';
+import type { McpCallMessage, McpStatus, McpToast } from '../common/mcp-status';
+import { hideToast, isToastWindow, setupToastHandlers, showToast } from './mcp-toast';
+import { MAX_COMMAND_BYTES, MAX_STDIN_BYTES, MCP_INSTRUCTIONS, MCP_TOOLS, parseMcpSettings, type McpSettings } from '../common/mcp-tools';
 import { mcpSocketPathFor } from '../common/mcp-client-config';
 import { createMcpServer, MAX_CONNECTIONS, type McpCaller } from './mcp-server';
 import { execOverSsh } from './ssh-exec';
@@ -29,6 +30,10 @@ const DEPLOY_WAIT_MS = APPROVAL_WINDOW_MS + 60 * 60_000;
 const LISTEN_RETRY_MS = 10_000;
 
 let wanted = false;
+/** Kept in memory only, so a restart always ends it. */
+let approveAllUntil: number | null = null;
+let approveAllTimer: NodeJS.Timeout | null = null;
+const MAX_APPROVE_ALL_MINUTES = 60;
 let listening = false;
 let listenError: string | null = null;
 let retryTimer: NodeJS.Timeout | null = null;
@@ -51,7 +56,7 @@ function shimPath(): string {
 }
 
 function mainWindow(): BrowserWindow | null {
-  return BrowserWindow.getAllWindows().find((window) => !window.isDestroyed()) ?? null;
+  return BrowserWindow.getAllWindows().find((window) => !window.isDestroyed() && !isToastWindow(window)) ?? null;
 }
 
 /** Tools run in the renderer: that is where the vault is decrypted and where the user approves. */
@@ -71,11 +76,6 @@ function forwardToRenderer(
     : name === 'run_deploy' ? DEPLOY_WAIT_MS
     : name === 'scan_server' ? SCAN_TOOL_TIMEOUT_MS
       : name === 'read_service_logs' ? LOG_TOOL_TIMEOUT_MS : READ_TOOL_TIMEOUT_MS;
-  if (name === 'run_command' || name === 'run_service_action' || name === 'run_deploy') {
-    if (window.isMinimized()) window.restore();
-    window.show();
-    app.dock?.bounce('informational');
-  }
 
   const callId = randomUUID();
   return new Promise((resolve) => {
@@ -112,6 +112,7 @@ function status(): McpStatus {
     limit: MAX_CONNECTIONS,
     refused: server.refused(),
     connections: server.connections(),
+    approveAllUntil: approveAllUntil !== null && approveAllUntil > Date.now() ? approveAllUntil : null,
   };
 }
 
@@ -175,6 +176,29 @@ export function setupMcpHandlers(ipcMain: IpcMain): void {
 
   ipcMain.handle(IPC_CHANNELS.MCP_STATUS_GET, async () => status());
 
+  ipcMain.handle(IPC_CHANNELS.MCP_APPROVE_ALL, async (_event, minutes: unknown) => {
+    if (approveAllTimer) clearTimeout(approveAllTimer);
+    approveAllTimer = null;
+    approveAllUntil = null;
+    if (typeof minutes === 'number' && minutes > 0) {
+      const ms = Math.min(minutes, MAX_APPROVE_ALL_MINUTES) * 60_000;
+      approveAllUntil = Date.now() + ms;
+      approveAllTimer = setTimeout(() => {
+        approveAllUntil = null;
+        approveAllTimer = null;
+        sendStatus();
+      }, ms);
+    }
+    sendStatus();
+    return status();
+  });
+
+  ipcMain.handle(IPC_CHANNELS.MCP_TOAST, async (_event, toast: unknown) => {
+    if (toast && typeof toast === 'object' && typeof (toast as McpToast).id === 'string') await showToast(toast as McpToast);
+    else hideToast(typeof toast === 'string' ? toast : undefined);
+    return { success: true };
+  });
+
   ipcMain.handle(IPC_CHANNELS.MCP_DISCONNECT, async (_event, connectionId: unknown) => {
     if (typeof connectionId === 'string') server.disconnect(connectionId);
     return { success: true };
@@ -202,10 +226,14 @@ export function setupMcpHandlers(ipcMain: IpcMain): void {
 
   ipcMain.handle(
     IPC_CHANNELS.MCP_EXEC,
-    async (event, callId: unknown, config: SSHConnectionConfig, command: unknown, timeoutSeconds: unknown) => {
+    async (event, callId: unknown, config: SSHConnectionConfig, command: unknown, timeoutSeconds: unknown, stdin: unknown) => {
       if (typeof callId !== 'string' || !callId || execs.has(callId)) return { success: false, error: 'Bad call' };
-      if (typeof command !== 'string' || !command.trim() || command.length > 8000) {
+      const bytes = (value: string) => Buffer.byteLength(value, 'utf8');
+      if (typeof command !== 'string' || !command.trim() || bytes(command) > MAX_COMMAND_BYTES) {
         return { success: false, error: 'Bad command' };
+      }
+      if (stdin !== undefined && (typeof stdin !== 'string' || bytes(stdin) > MAX_STDIN_BYTES)) {
+        return { success: false, error: 'Bad stdin' };
       }
       const seconds = typeof timeoutSeconds === 'number' && timeoutSeconds >= 1 && timeoutSeconds <= 600 ? timeoutSeconds : 60;
       const controller = new AbortController();
@@ -213,6 +241,7 @@ export function setupMcpHandlers(ipcMain: IpcMain): void {
       try {
         const result = await execOverSsh(config, command, {
           timeoutMs: seconds * 1000,
+          stdin: typeof stdin === 'string' ? stdin : undefined,
           signal: controller.signal,
           onData: (text) => {
             if (!event.sender.isDestroyed()) event.sender.send(IPC_CHANNELS.MCP_EXEC_OUTPUT, callId, text);
@@ -227,5 +256,6 @@ export function setupMcpHandlers(ipcMain: IpcMain): void {
     }
   );
 
+  setupToastHandlers(ipcMain, mainWindow);
   if (readSettings().enabled) void start();
 }

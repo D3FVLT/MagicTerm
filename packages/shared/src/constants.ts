@@ -128,6 +128,9 @@ export const IPC_CHANNELS = {
   MCP_STATUS: 'mcp:status',
   MCP_STATUS_GET: 'mcp:statusGet',
   MCP_DISCONNECT: 'mcp:disconnect',
+  MCP_APPROVE_ALL: 'mcp:approveAll',
+  MCP_TOAST: 'mcp:toast',
+  MCP_TOAST_CHOICE: 'mcp:toastChoice',
   AI_VERIFY: 'aiSettings:verify',
 
   SSH_CONFIG_IMPORT: 'sshConfig:import',

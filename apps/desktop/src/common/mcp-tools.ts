@@ -67,7 +67,9 @@ export const MCP_TOOLS: McpTool[] = [
       + 'After a denial, ask the user what to do instead of trying again. '
       + 'Each call opens a new SSH connection as the server\'s saved user, separate from the user\'s terminal, '
       + 'so the working directory and exported variables do not carry over between calls; join dependent steps with && in one command. '
-      + 'The command gets no input, so use non-interactive flags such as apt-get -y or sudo -n. '
+      + 'The command gets no input unless you pass stdin, so use non-interactive flags such as apt-get -y or sudo -n. '
+      + 'To write a file or feed a script, put the text in stdin instead of a heredoc, e.g. command "cat > /tmp/fix.cjs" with the file in stdin; '
+      + 'this avoids quoting problems and the command limit of 64 KB (stdin takes up to 512 KB). The user sees both before approving. '
       + 'Output is cut at 64 KB per stream; pipe long output through grep, head or tail.',
     inputSchema: {
       type: 'object',
@@ -75,7 +77,11 @@ export const MCP_TOOLS: McpTool[] = [
         server_id: { type: 'string', description: 'The id from list_servers.' },
         command: {
           type: 'string',
-          description: 'The command line as you would type it at the prompt, e.g. df -h / or systemctl status nginx --no-pager.',
+          description: 'The command line as you would type it at the prompt, e.g. df -h / or systemctl status nginx --no-pager. Up to 64 KB.',
+        },
+        stdin: {
+          type: 'string',
+          description: 'Text sent to the command\'s standard input, then closed. Up to 512 KB. Use it for file contents and scripts.',
         },
         timeout_seconds: {
           type: 'integer',
@@ -262,11 +268,14 @@ export const MCP_TOOLS: McpTool[] = [
   },
 ];
 
+export const MAX_COMMAND_BYTES = 64 * 1024;
+export const MAX_STDIN_BYTES = 512 * 1024;
+
 export type McpCall =
   | { tool: 'list_servers' }
   | { tool: 'list_sessions' }
   | { tool: 'read_terminal'; sessionId: string; lines: number }
-  | { tool: 'run_command'; serverId: string; command: string; timeoutSeconds: number }
+  | { tool: 'run_command'; serverId: string; command: string; stdin: string; timeoutSeconds: number }
   | { tool: 'list_services'; serverId: string | null; query: string }
   | { tool: 'get_service'; serverId: string; serviceId: string }
   | { tool: 'scan_server'; serverId: string }
@@ -303,12 +312,20 @@ export function parseMcpCall(name: string, args: Record<string, unknown>): McpCa
     case 'run_command': {
       const command = typeof args.command === 'string' ? args.command.trim() : '';
       if (!command) throw new Error('command is required');
-      if (command.length > 8000) throw new Error('command is too long');
+      const size = new TextEncoder().encode(command).length;
+      if (size > MAX_COMMAND_BYTES) {
+        throw new Error(`command is ${size} bytes, the limit is ${MAX_COMMAND_BYTES} bytes. Put long text such as a script or a file body in stdin.`);
+      }
       if (command.includes('\0')) throw new Error('command contains a NUL byte');
+      if (args.stdin !== undefined && typeof args.stdin !== 'string') throw new Error('stdin must be text');
+      const stdin = typeof args.stdin === 'string' ? args.stdin : '';
+      const stdinSize = new TextEncoder().encode(stdin).length;
+      if (stdinSize > MAX_STDIN_BYTES) throw new Error(`stdin is ${stdinSize} bytes, the limit is ${MAX_STDIN_BYTES} bytes.`);
       return {
         tool: name,
         serverId: id(args.server_id, 'server_id'),
         command,
+        stdin,
         timeoutSeconds: integer(args.timeout_seconds, 'timeout_seconds', 1, 600, 60),
       };
     }
@@ -363,6 +380,8 @@ export function parseMcpCall(name: string, args: Record<string, unknown>): McpCa
 export interface McpSettings {
   enabled: boolean;
   serverIds: string[];
+  /** read-only: commands and actions that only read run without asking. */
+  autoApprove: 'off' | 'read-only';
 }
 
 export function parseMcpSettings(input: unknown): McpSettings {
@@ -375,7 +394,7 @@ export function parseMcpSettings(input: unknown): McpSettings {
       if (serverIds.length >= 500) break;
     }
   }
-  return { enabled: raw.enabled === true, serverIds };
+  return { enabled: raw.enabled === true, serverIds, autoApprove: raw.autoApprove === 'read-only' ? 'read-only' : 'off' };
 }
 
 export interface ExecResult {

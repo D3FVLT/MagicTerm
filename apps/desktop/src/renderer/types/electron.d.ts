@@ -5,7 +5,8 @@ import type {
   TransferProgress,
   LocalVaultDocument,
 } from '@magicterm/shared';
-import type { McpCallMessage, McpStatus } from '../../common/mcp-status';
+import type { McpSettings } from '../../common/mcp-tools';
+import type { McpCallMessage, McpStatus, McpToast } from '../../common/mcp-status';
 import type { PortForwardPreset, PortForwardStatus } from '../../common/port-forward';
 import type { DiscoveredService, DiscoveryResult } from '../../common/monitor/types';
 import type { LiveSample } from '../../common/monitor/live';
@@ -218,18 +219,22 @@ export interface ElectronAPI {
     }) => Promise<{ success: boolean; error?: string }>;
   };
   mcp: {
-    getSettings: () => Promise<{ success: boolean; settings: { enabled: boolean; serverIds: string[] } }>;
-    setSettings: (settings: { enabled: boolean; serverIds: string[] }) => Promise<{ success: boolean; settings: { enabled: boolean; serverIds: string[] } }>;
+    getSettings: () => Promise<{ success: boolean; settings: McpSettings }>;
+    setSettings: (settings: McpSettings) => Promise<{ success: boolean; settings: McpSettings }>;
     clientConfig: () => Promise<{ success: boolean; config: { command: string; args: string[]; env: Record<string, string> } }>;
     status: () => Promise<McpStatus>;
     onStatus: (callback: (status: McpStatus) => void) => () => void;
     disconnect: (connectionId: string) => Promise<{ success: boolean }>;
+    approveAll: (minutes: number) => Promise<McpStatus>;
+    /** An approval to show in the corner of the screen, or the id of one to hide. */
+    toast: (toast: McpToast | string) => Promise<{ success: boolean }>;
+    onToastChoice: (callback: (id: string, choice: 'run' | 'deny' | 'open') => void) => () => void;
     onCall: (callback: (call: McpCallMessage) => void) => () => void;
     onCancel: (callback: (callId: string) => void) => () => void;
     onExecOutput: (callback: (callId: string, text: string) => void) => () => void;
     stopExec: (callId: string) => Promise<{ success: boolean }>;
     respond: (callId: string, result: { text: string; isError?: boolean; structured?: unknown }) => Promise<{ success: boolean }>;
-    exec: (callId: string, config: SSHConnectionConfig, command: string, timeoutSeconds: number) => Promise<{
+    exec: (callId: string, config: SSHConnectionConfig, command: string, timeoutSeconds: number, stdin?: string) => Promise<{
       success: boolean;
       error?: string;
       result?: { exitCode: number | null; signal: string | null; stdout: string; stderr: string; truncated: boolean; timedOut: boolean; stopped?: boolean };

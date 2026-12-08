@@ -1,6 +1,7 @@
 import pkg from 'electron-updater';
 const { autoUpdater } = pkg;
 import { BrowserWindow, ipcMain, shell } from 'electron';
+import { isToastWindow } from './mcp-toast';
 
 export interface UpdateInfo {
   version: string;
@@ -56,7 +57,7 @@ function sendStatusToWindow(status: UpdateStatus) {
   console.log('[Updater] Status:', status.status, status.info?.version || '', status.error || '');
   const targetWindow = mainWindow && !mainWindow.isDestroyed()
     ? mainWindow
-    : BrowserWindow.getAllWindows().find((w) => !w.isDestroyed()) ?? null;
+    : BrowserWindow.getAllWindows().find((w) => !w.isDestroyed() && !isToastWindow(w)) ?? null;
   if (targetWindow) {
     targetWindow.webContents.send('updater:status', status);
   } else {

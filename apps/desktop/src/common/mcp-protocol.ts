@@ -186,7 +186,7 @@ export function createMcpSession(context: McpServerContext): {
 }
 
 /** stdio framing: one JSON-RPC message per line. Overlong lines are dropped, not buffered forever. */
-export function createLineReader(onLine: (line: string) => void, maxLine = 1_000_000): (chunk: string) => void {
+export function createLineReader(onLine: (line: string) => void, maxLine = 8_000_000): (chunk: string) => void {
   let buffer = '';
   let skipping = false;
   return (chunk) => {

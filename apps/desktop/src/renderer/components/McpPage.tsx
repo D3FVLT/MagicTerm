@@ -6,6 +6,7 @@ import { openSettings } from '../lib/ai-settings';
 import { mcpActivity, subscribeMcpActivity, type McpActivity, type McpCallStatus } from '../lib/mcp-activity';
 import { useMcpStatus } from '../lib/mcp-status';
 import { McpClients } from './McpClients';
+import { ApproveAllBanner } from './McpApprovals';
 import { Button } from './ui/Button';
 
 const STATUS: Record<McpCallStatus, { label: string; dot: string; text: string }> = {
@@ -93,6 +94,7 @@ function CallDetails({ call }: { call: McpActivity }) {
           {call.command || call.detail}
         </pre>
       )}
+      {call.command && call.detail && <p className="border-b border-edge px-4 py-1.5 text-xs text-fg-muted">{call.detail}</p>}
       <p className="px-4 pt-2 text-xs text-fg-subtle">{open ? 'Output' : call.gone ? 'Result, not delivered: the client is gone' : 'Sent to the client'}</p>
       <pre
         ref={box}
@@ -132,6 +134,9 @@ export function McpPage() {
           </button>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
+          <div className="px-2 pb-2">
+            <ApproveAllBanner status={status} />
+          </div>
           {status && <McpClients status={status} selectedId={selectedClient} onSelect={setClientId} />}
         </div>
       </div>

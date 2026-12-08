@@ -124,6 +124,7 @@ Not scheduled to a version. Code signing sits here until the certificates are pa
 
 ## Recently shipped
 
+- ✅ **v0.8.2**: approvals for AI tools in the corner of the screen while Magic Term is in the background; read-only commands can run without asking, and everything can be approved for an hour; `run_command` takes 64 KB commands and text on stdin.
 - ✅ **v0.8.1**: an AI tools tab with connected clients, their calls and live output; MCP clients reconnect after a restart and the limit is 64 instead of 8; status dots in the server list show the real state of open tabs.
 - ✅ **v0.8.0**: port forwarding (local, remote, SOCKS) saved per server ([#2](https://github.com/D3FVLT/MagicTerm/issues/2)); a Services tab that finds systemd, PM2, Docker and nginx on a server over SSH, with live numbers, logs, actions, deploy scenarios and MCP tools.
 - ✅ **v0.7.1**: AI tools (MCP) start when the app's data folder has a long path; the activity log counts servers and sessions correctly.

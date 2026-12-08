@@ -14,6 +14,7 @@ import { setupSecureStorageHandlers } from './secure-storage';
 import { setupClipboardHandlers } from './clipboard';
 import { applyProxySettings } from './proxy';
 import { setupMcpHandlers, stopMcp } from './mcp';
+import { closeToast, isToastWindow } from './mcp-toast';
 import { setupPortForwardHandlers, cleanupAllForwards } from './port-forward';
 import { setupMonitorHandlers, closeMonitorConnections } from './monitor';
 import { setupMonitorLiveHandlers, stopAllLive } from './monitor-live';
@@ -101,6 +102,9 @@ function createWindow(): void {
     },
   });
 
+  // A hidden toast would otherwise keep the app open after its window closes.
+  mainWindow.on('closed', closeToast);
+
   mainWindow.on('ready-to-show', () => {
     mainWindow?.show();
   });
@@ -181,7 +185,7 @@ app.whenReady().then(() => {
   });
 
   app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) {
+    if (BrowserWindow.getAllWindows().filter((window) => !isToastWindow(window)).length === 0) {
       createWindow();
     }
   });
@@ -192,6 +196,7 @@ app.on('before-quit', () => {
   cleanupAllSSHSessions();
   cleanupAllSFTPSessions();
   stopMcp();
+  closeToast();
   stopAllLive();
   cancelAllDeploys();
   closeMonitorConnections();

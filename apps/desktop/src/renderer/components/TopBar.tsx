@@ -11,6 +11,7 @@ import { DONATE_URL } from '../lib/links';
 import { OPEN_SETTINGS_EVENT } from '../lib/ai-settings';
 import { mcpActivity, subscribeMcpActivity } from '../lib/mcp-activity';
 import { useMcpStatus } from '../lib/mcp-status';
+import { useApproveAllLeft } from './McpApprovals';
 
 declare const __APP_VERSION__: string;
 
@@ -32,6 +33,7 @@ export function TopBar() {
   const [showChangelogModal, setShowChangelogModal] = useState(false);
   const userMenuRef = useRef<HTMLDivElement>(null);
   const mcpStatus = useMcpStatus();
+  const approveAllLeft = useApproveAllLeft(mcpStatus);
   const mcpCalls = useSyncExternalStore(subscribeMcpActivity, mcpActivity);
   const mcpWaiting = mcpCalls.some((call) => call.status === 'waiting');
   const mcpBusy = mcpCalls.some((call) => call.status === 'running');
@@ -146,6 +148,11 @@ export function TopBar() {
               }`}
             />
             AI tools
+            {approveAllLeft !== null && (
+              <span className="text-xs text-warning" data-tooltip={`Everything runs without asking for ${approveAllLeft} more min`}>
+                auto {approveAllLeft}m
+              </span>
+            )}
             {mcpStatus && mcpStatus.connections.length > 0 && (
               <span className="text-xs opacity-50">{mcpStatus.connections.length}</span>
             )}

@@ -1,6 +1,6 @@
 {
   "name": "magicterm",
-  "version": "0.8.1",
+  "version": "0.8.2",
   "private": true,
   "description": "Cross-platform SSH/SFTP client with E2E encryption",
   "scripts": {

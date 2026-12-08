@@ -15,11 +15,23 @@ export default defineConfig({
     },
   },
   preload: {
-    plugins: [externalizeDepsPlugin({ exclude: ['@magicterm/shared'] })],
+    plugins: [
+      externalizeDepsPlugin({ exclude: ['@magicterm/shared'] }),
+      {
+        // A sandboxed preload cannot require another file, so code shared by two
+        // preloads must not end up in a chunk of its own.
+        name: 'preload-without-chunks',
+        generateBundle(_options, bundle) {
+          const chunks = Object.values(bundle).filter((file) => file.type === 'chunk' && !file.isEntry);
+          if (chunks.length) this.error(`Preload code was split into ${chunks.map((file) => file.fileName).join(', ')}`);
+        },
+      },
+    ],
     build: {
       rollupOptions: {
         input: {
           index: resolve(__dirname, 'src/preload/index.ts'),
+          toast: resolve(__dirname, 'src/preload/toast.ts'),
         },
         // sandbox: true requires the preload script to be CommonJS — Electron
         // does not support ESM preload in sandboxed renderers. Without this,

@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron';
-import type { McpCallMessage, McpStatus } from '../common/mcp-status';
+import type { McpCallMessage, McpStatus, McpToast } from '../common/mcp-status';
 import {
   IPC_CHANNELS,
   type SSHConnectionConfig,
@@ -262,6 +262,13 @@ const api = {
       return () => ipcRenderer.removeListener(IPC_CHANNELS.MCP_STATUS, handler);
     },
     disconnect: (connectionId: string) => ipcRenderer.invoke(IPC_CHANNELS.MCP_DISCONNECT, connectionId),
+    approveAll: (minutes: number) => ipcRenderer.invoke(IPC_CHANNELS.MCP_APPROVE_ALL, minutes),
+    toast: (toast: McpToast | string) => ipcRenderer.invoke(IPC_CHANNELS.MCP_TOAST, toast),
+    onToastChoice: (callback: (id: string, choice: 'run' | 'deny' | 'open') => void) => {
+      const handler = (_event: Electron.IpcRendererEvent, id: string, choice: 'run' | 'deny' | 'open') => callback(id, choice);
+      ipcRenderer.on(IPC_CHANNELS.MCP_TOAST_CHOICE, handler);
+      return () => ipcRenderer.removeListener(IPC_CHANNELS.MCP_TOAST_CHOICE, handler);
+    },
     onCall: (callback: (call: McpCallMessage) => void) => {
       const handler = (_event: Electron.IpcRendererEvent, call: McpCallMessage) => callback(call);
       ipcRenderer.on(IPC_CHANNELS.MCP_CALL, handler);
@@ -273,8 +280,8 @@ const api = {
       ipcRenderer.on(IPC_CHANNELS.MCP_CANCEL, handler);
       return () => ipcRenderer.removeListener(IPC_CHANNELS.MCP_CANCEL, handler);
     },
-    exec: (callId: string, config: unknown, command: string, timeoutSeconds: number) =>
-      ipcRenderer.invoke(IPC_CHANNELS.MCP_EXEC, callId, config, command, timeoutSeconds),
+    exec: (callId: string, config: unknown, command: string, timeoutSeconds: number, stdin?: string) =>
+      ipcRenderer.invoke(IPC_CHANNELS.MCP_EXEC, callId, config, command, timeoutSeconds, stdin),
     onExecOutput: (callback: (callId: string, text: string) => void) => {
       const handler = (_event: Electron.IpcRendererEvent, callId: string, text: string) => callback(callId, text);
       ipcRenderer.on(IPC_CHANNELS.MCP_EXEC_OUTPUT, handler);

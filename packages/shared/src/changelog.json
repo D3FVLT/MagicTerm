@@ -2,6 +2,28 @@
   "$comment": "Single source of truth for release notes. Rendered on magicterm.app/changelog, shown in the desktop app, and pasted into the GitHub release body by .github/workflows/release.yml. Item text is Markdown-flavoured on purpose so CI can use it verbatim: only `code` and [links](url) are supported, and the label becomes a bold prefix. Newest release first — the first entry is automatically badged as the latest.",
   "releases": [
     {
+      "version": "0.8.2",
+      "date": "December 2026",
+      "items": [
+        {
+          "label": "Approvals in the corner of the screen",
+          "text": "When Magic Term is in the background, a request from an AI tool appears in the bottom right corner of the screen with Run, Deny and Open, and the main window stays where it is. Open brings it to the front with the full dialog. A risky command gets an amber frame and a warning."
+        },
+        {
+          "label": "Run read-only commands without asking",
+          "text": "A setting in Settings › AI tools. Commands made only of tools that read, such as `df -h`, `journalctl -u nginx`, `git status` or `docker ps`, run without asking. Anything else still asks: an unknown tool, a flag that writes, a redirect into a file, `sudo`, or input on stdin. Actions and deploys always ask. The AI tools tab marks calls that were approved this way."
+        },
+        {
+          "label": "Approve everything for an hour",
+          "text": "One button in the same place approves every command, action and deploy for an hour. The top bar shows the minutes left, and the AI tools tab has a Stop button. It ends after the hour and when Magic Term quits."
+        },
+        {
+          "label": "Longer commands and stdin",
+          "text": "`run_command` takes commands up to 64 KB instead of 8000 characters. A new `stdin` parameter takes up to 512 KB of text, such as a script or the body of a file, and the approval dialog shows how much is sent. A command over the limit gets an error with its size and the limit."
+        }
+      ]
+    },
+    {
       "version": "0.8.1",
       "date": "December 2026",
       "items": [
